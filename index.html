@@ -2,74 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Dhoop Chhaon ride</title>
-<meta name="claude:search" content="A scroll-driven illustrated bicycle journey across India. Scrolling pedals a rider in a pink kurta from the Kerala coast through Wayanad forest, along a Deccan road past Hampi, over the Thar dunes at sunset, up through Spiti at night and to Kunzum La at first light. Poster-style side-scrolling parallax scene with an elevation-profile menu and a bicycle bell to ring. Also: interactive story, scrollytelling, cycling website.">
+<title>Arjun Rao portfolio</title>
+<meta name="claude:search" content="A personal portfolio for a product designer and front-end developer who loves cycling. Scrolling pedals a hand-drawn rider, with a grey heron for company, through painted Indian trails in six kinds of weather: clear sky, mist, monsoon rain, dry wind, first snow and dusk. Sections cover about, selected work, services, favourite rides and contact. Painterly animated-film look, gouache landscapes, scrollytelling. The name and projects are sample content.">
+<meta name="description" content="Product designer and front-end developer. Selected work, and the trails where the ideas arrive.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0a332c">
+<meta name="theme-color" content="#4d9dcb">
+<link rel="preload" as="image" href="art/0-sky.webp"><link rel="preload" as="image" href="art/0-cloud.webp"><link rel="preload" as="image" href="art/0-ground.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Yatra+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Klee+One:wght@600&display=swap">
 <style>
-/* One fixed palette: the scene carries its own dawn, noon, dusk and night. */
-:root{--cream:#fff3d9;--pink:#d81e5b;--ease:cubic-bezier(.23,1,.32,1)}
+/* One palette per weather, set by the painting; type stays constant. */
+:root{--ink:#10283a;--paper:#f7f0de;--red:#a8402c}
 *{box-sizing:border-box;min-width:0}
 html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
-body{margin:0;background:#0a332c;color:var(--cream);color-scheme:dark;font:400 17px/1.5 Mukta,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-#world{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;display:block}
-main{position:relative;pointer-events:none;overflow-x:clip}
-.page{height:320vh;height:320lvh}.page:first-child{height:160vh;height:160lvh}.page:last-child{height:200vh;height:200lvh}
-.stick{position:sticky;top:0;height:100vh;height:100svh;padding:clamp(84px,14vh,150px) clamp(20px,6vw,96px) 0}
-.words{max-width:470px}
-h1,h2{font-family:"Yatra One","Noto Sans Devanagari",Georgia,serif;font-weight:400;line-height:1.02;margin:0;text-wrap:balance}
-h1{font-size:clamp(52px,8vw,108px);max-width:6em}h1 span{display:block;font-size:.5em;line-height:1.35;margin-top:.1em}
-h2{font-size:clamp(36px,5vw,64px)}
-p{margin:14px 0 0;max-width:27em;font-size:clamp(17px,1.35vw,20px);text-wrap:pretty}
-.where{font-weight:700}
-.dawn{color:#143a33}.noon{color:#062f3e}.dusk{color:#3a0a16}.first{color:#0e2a47}
-header{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(20px,6vw,96px);pointer-events:none}
-header>*{pointer-events:auto}
-.brand{font:400 21px/44px "Yatra One",serif;color:var(--cream);text-decoration:none;transition:color .3s}
-[data-ink=dark] .brand{color:#0c2b33}
-button{font:600 16px/1 Mukta,sans-serif;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:22px;background:var(--pink);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:9px;transition:transform .16s var(--ease),background .16s}
-button:active{transform:scale(.96)}button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media(hover:hover){button:hover{background:#b8134a}}
-.first button{margin-top:22px;pointer-events:auto}
-:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #0a1c2b;border-radius:8px}button:focus-visible{border-radius:22px}
-footer{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:0 clamp(20px,6vw,96px) 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:end}
-dl{margin:0;display:flex;gap:24px}dl div{display:flex;flex-direction:column-reverse}
-dt{font-size:14px;line-height:1.2}dd{margin:0;font:400 27px/1.1 "Yatra One",serif;font-variant-numeric:tabular-nums;white-space:nowrap}dl div:first-child{width:108px}dl div:last-child{width:104px}dd small{font:600 15px Mukta,sans-serif}
-#route{position:relative;height:84px;margin:0 34px 0 8px}
-#route svg{display:block;width:100%;height:50px;overflow:visible;fill:none;stroke:rgba(255,243,217,.42);stroke-width:2;stroke-linejoin:round}#route .done{stroke:var(--cream);stroke-width:3;stroke-dasharray:0 1}
-#route i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--pink);border:3px solid #fff;pointer-events:none}
-#route a{position:absolute;top:0;width:88px;height:84px;margin-left:-44px;padding-top:58px;color:var(--cream);text-decoration:none;text-align:center;font-size:15px;line-height:1.3;white-space:nowrap}
-#route a::before{content:"";position:absolute;left:50%;top:var(--y,20px);width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--cream)}
-#route a[aria-current]{font-weight:700}
-.note{font-size:15px}
-@media(max-width:999px){footer{grid-template-columns:minmax(0,1fr);gap:8px}#route{height:70px;margin:0 30px 0 26px}#route svg{height:38px}#route a{height:70px;padding-top:45px}}
-@media(max-width:699px){.stick{padding-top:78px}header{padding-top:10px}#route{margin:0 12px}#route a{width:52px;margin-left:-26px;font-size:0}#route a[aria-current]{font-size:15px;overflow:visible}#route a[aria-current]:first-of-type{text-align:left;padding-left:18px}#route a[aria-current]:last-of-type{direction:rtl;text-align:left;padding-right:18px}dl{order:-1}dd{font-size:23px}p{margin-top:10px;line-height:1.42}}
-@media(max-height:620px){.stick{padding-top:62px}h2{font-size:34px}h1{font-size:50px}p{font-size:16px;margin-top:8px}}
+body{margin:0;background:linear-gradient(#5aa9d3,#bfe0dc 72%,#4f7f55 82%,#1f4a3b) fixed;color:var(--ink);color-scheme:light;font:500 18px/1.5 "Alegreya Sans","Gill Sans",Candara,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#trail{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;display:block;opacity:0;transition:opacity .6s}.ready #trail{opacity:1}
+main{position:relative;pointer-events:none;overflow-x:clip}main a,main button,.reel{pointer-events:auto}
+.page{height:210vh;height:210lvh}.page:first-child{height:150vh;height:150lvh}#work{height:290vh;height:290lvh}#contact{height:140vh;height:140lvh}
+.stick{position:sticky;top:0;height:100vh;height:100svh;padding:clamp(84px,15vh,150px) clamp(20px,6vw,96px) 0}
+.words{max-width:500px}
+h1,h2,h3,.name{font-family:"Klee One","Comic Neue","Segoe Print",cursive;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(46px,6.4vw,86px);line-height:1.02}h2{font-size:clamp(33px,4vw,54px);line-height:1.1}h3{font-size:21px;line-height:1.2}
+p{margin:16px 0 0;max-width:29em;font-size:clamp(18px,1.4vw,21px);line-height:1.45;text-wrap:pretty}
+.mist{color:#14332b}.rain,.dusk{color:#fbf3df}.wind{color:#3a2413}.snow{color:#1b2c49}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:4px;background:var(--red);color:#fff8ea;font-weight:700;font-size:18px;text-decoration:none;transition:transform .16s,background .16s}
+.btn.alt{background:var(--paper);color:var(--ink)}.btn:active{transform:scale(.97)}
+@media(hover:hover){.btn:hover{background:#8d3322}.btn.alt:hover{background:#fffaf0}}
+:focus-visible{outline:3px solid #fff8ea;outline-offset:2px;box-shadow:0 0 0 6px #10283a;border-radius:4px}
+header{position:fixed;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px clamp(20px,6vw,96px);color:#10283a;transition:color .4s}
+[data-ink=light] header{color:#fbf3df}header a{color:inherit;text-decoration:none;line-height:44px}
+.name{font-size:23px;white-space:nowrap}header nav{display:flex;gap:clamp(13px,2.4vw,32px);font-size:18px}
+header nav a{position:relative}header nav a::after{content:"";position:absolute;left:0;right:0;bottom:8px;height:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+header nav a[aria-current]::after{transform:none}@media(hover:hover){header nav a:hover::after{transform:none}}
+/* selected work: cels pinned along the top of the rain scene */
+#work .stick{padding:clamp(74px,10.5vh,104px) 0 0}.top{display:flex;justify-content:space-between;align-items:end;gap:16px;padding:0 clamp(20px,6vw,96px)}
+.top div{display:flex;gap:8px}.top button{width:44px;height:44px;border:0;border-radius:4px;background:var(--paper);color:var(--ink);cursor:pointer;display:grid;place-items:center}.top svg{width:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.reel{list-style:none;margin:18px 0 0;padding:4px clamp(20px,6vw,96px) 14px;display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:clamp(20px,6vw,96px);scrollbar-width:none}.reel::-webkit-scrollbar{display:none}
+.reel li{flex:1 0 270px;max-width:330px;scroll-snap-align:start;background:var(--paper);color:#2a221b;border-radius:3px;padding:10px 10px 14px;box-shadow:0 10px 22px rgba(18,30,38,.32)}
+.reel img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:2px;background:#93a7aa}
+.reel h3{margin:12px 6px 0}.reel p{margin:5px 6px 0;font-size:17px;line-height:1.36}.reel .role{font-size:15.5px;font-weight:700;color:var(--red)}
+dl{margin:20px 0 0;display:grid;gap:13px;max-width:32em}dt{font-weight:700;font-size:21px;line-height:1.25}dd{text-wrap:pretty;margin:0;font-size:18px;line-height:1.38}
+ol{list-style:none;margin:18px 0 0;padding:0;max-width:30em}ol a{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;color:inherit;text-decoration:none;border-bottom:1.5px solid rgba(27,44,73,.28);font-weight:700}ol span{font-weight:500}
+@media(hover:hover){ol a:hover{border-color:currentColor}}
+.plain{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:16px}.plain a{color:inherit;line-height:44px;text-underline-offset:4px}.small{font-size:16px;margin-top:10px}
+footer{position:fixed;z-index:2;left:0;right:0;bottom:0;padding:0 clamp(20px,6vw,96px) 16px;display:flex;justify-content:space-between;align-items:end;gap:16px;color:#fffaf0;font-size:16px;line-height:1.3;pointer-events:none;text-shadow:0 1px 3px rgba(14,22,24,.75),0 0 14px rgba(14,22,24,.55)}
+footer b{display:block;font-size:18px}#bell{pointer-events:auto;font:700 16px "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:rgba(16,30,36,.78);color:#fffaf0;cursor:pointer;white-space:nowrap}
+@media(max-width:699px){.stick{padding-top:76px}.name{font-size:19px}header{padding-block:8px}header nav{font-size:16px}p{margin-top:12px;font-size:17.5px;line-height:1.38}.acts{margin-top:18px}dl{gap:9px;margin-top:14px}dt{font-size:19px}dd{font-size:16.5px;line-height:1.32}ol{margin-top:10px}ol a{font-size:16.5px;min-height:44px;gap:10px;line-height:1.2}.reel li{flex:0 0 76vw}#work .stick{padding-top:68px}.reel{margin-top:12px}}
+@media(max-height:700px){.stick{padding-top:70px}h1{font-size:44px}h2{font-size:32px}p{margin-top:10px;font-size:17px}.reel img{aspect-ratio:21/9}dl{margin-top:12px;gap:8px}dd{font-size:16.5px}}
 </style>
 </head>
 <body data-ink="dark">
-<canvas id="world" role="img" aria-label="An illustrated cyclist in a pink kurta riding a steel roadster across India: palms and hills, deep forest, a Deccan highway, desert dunes, a mountain track at night and a high pass at dawn."></canvas>
-<header><a class="brand" href="#start" data-go="0">धूप छाँव</a>
-<button id="bell" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 0 1 16 0zM2.5 16h19M12 8V5M10 5h4M10.5 19.5h3"/></svg>Ring the bell</button></header>
+<canvas id="trail" role="img" aria-label="A painted landscape: a young rider on an old steel bicycle follows a dirt track through changing Indian weather, with a grey heron flying alongside."></canvas>
+<header><a class="name" href="#home" data-go="0">Arjun Rao</a>
+<nav aria-label="Main"><a href="#work" data-go="2">Work</a><a href="#about" data-go="1">About</a><a href="#rides" data-go="4">Rides</a><a href="#contact" data-go="5">Contact</a></nav></header>
+<!-- Everything you'd change to make this yours is between here and </main>. -->
 <main>
-<section class="page dawn" id="start"><div class="stick"><div class="words"><h1>Dhoop Chhaon</h1>
-<p>Sun and shade. One bicycle, one turn of the sun, and all of India from the Kerala coast to a Himalayan pass.</p><p class="where">Scroll to pedal. Scroll back to turn around.</p></div></div></section>
-<section class="page" id="forest"><div class="stick"><div class="words"><h2>The forest keeps the morning cool</h2>
-<p class="where">Wayanad, Kerala. Red earth trail</p><p>Teak, bamboo and a banyan older than the track that bends around it. The laterite is still damp, so it grips. Elephants have right of way.</p></div></div></section>
-<section class="page noon" id="road"><div class="stick"><div class="words"><h2>Good tar and gulmohar</h2>
-<p class="where">Hampi, Karnataka. Two-lane highway</p><p>The Deccan opens out in boulders the size of houses. Trucks dressed for a wedding ask you to blow your horn. A bell will do. Stop for chai.</p></div></div></section>
-<section class="page dusk" id="desert"><div class="stick"><div class="words"><h2>Then the road gives up</h2>
-<p class="where">Thar, Rajasthan. Soft sand</p><p>Past Jaisalmer the tar slides under the dunes. Let some air out of the tyres, follow the camels and ride for the last of the light.</p></div></div></section>
-<section class="page" id="climb"><div class="stick"><div class="words"><h2>Up by dynamo light</h2>
-<p class="where">Spiti, Himachal Pradesh. Loose stone</p><p>The lamp runs off the wheel. Keep pedalling and the track stays lit. Stop, and the stars take over.</p></div></div></section>
-<section class="page first" id="pass"><div class="stick"><div class="words"><h2>Kunzum La, first light</h2>
-<p>Prayer flags, cold tea from the tiffin, and the whole country downhill behind you.</p><button type="button" data-go="0">Ride back to the sea</button><p class="note">Distances and heights are approximate.</p></div></div></section>
+<section class="page" id="home"><div class="stick"><div class="words"><h1>Hello, I'm Arjun</h1>
+<p>I design and build calm, useful software. Most of the good ideas turn up while I'm on a bicycle.</p>
+<div class="acts"><a class="btn" href="#work" data-go="2">See my work</a><a class="btn alt" href="#contact" data-go="5">Get in touch</a></div></div></div></section>
+
+<section class="page mist" id="about"><div class="stick"><div class="words"><h2>I think best at fifteen kilometres an hour</h2>
+<p>I'm a product designer who writes front-end code, based in Pune. I've worked on maps, payments and tools for small shops.</p>
+<p>Cycling taught me how to work: go and look at the place yourself, carry less than you think you need, and take the hill in a low gear.</p></div></div></section>
+
+<section class="page rain" id="work"><div class="stick"><div class="top"><h2>Selected work</h2><div><button id="prev" type="button" aria-label="Previous projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="next" type="button" aria-label="More projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+<ul class="reel" tabindex="0" aria-label="Projects">
+<li><img src="art/work-1.webp" alt="Painting of palms and a tiled house beside a flooded track" width="600" height="375"><h3>Monsoon Map</h3><p class="role">Design and build, 2025</p><p>Live flooded roads and dry detours, so a commute in July isn't guesswork.</p></li>
+<li><img src="art/work-2.webp" alt="Painting of a house with lit windows at dusk" width="600" height="375"><h3>Khata</h3><p class="role">Product design, 2024</p><p>Bookkeeping for tea stalls and corner shops, in Marathi, Hindi and English.</p></li>
+<li><img src="art/work-3.webp" alt="Painting of dry grassland under large clouds" width="600" height="375"><h3>Slow Rail</h3><p class="role">Front-end, 2024</p><p>A timetable that ranks trains by what you'll see from the window.</p></li>
+<li><img src="art/work-4.webp" alt="Painting of a forest track in mist" width="600" height="375"><h3>Shola Signs</h3><p class="role">Wayfinding, 2023</p><p>Trail markers for a forest network, readable in fog and by children.</p></li>
+</ul></div></section>
+
+<section class="page wind" id="services"><div class="stick"><div class="words"><h2>What I can do for you</h2>
+<dl><div><dt>Find the real problem</dt><dd>Field visits, interviews and a short written brief that everyone agrees on.</dd></div>
+<div><dt>Design the product</dt><dd>Flows, interface and prototypes, tested on the phones people actually own.</dd></div>
+<div><dt>Build the front end</dt><dd>Accessible, fast pages in TypeScript and React, handed over with notes.</dd></div></dl></div></div></section>
+
+<section class="page snow" id="rides"><div class="stick"><div class="words"><h2>When I'm not at my desk</h2>
+<p>I'm out on one of these. You've been riding through them.</p>
+<ol><li><a href="#home" data-go="0">Kaas plateau <span>after rain</span></a></li><li><a href="#about" data-go="1">Kodagu <span>in mist</span></a></li><li><a href="#work" data-go="2">Wayanad <span>in the monsoon</span></a></li><li><a href="#services" data-go="3">Hampi <span>on a windy day</span></a></li><li><a href="#rides" data-go="4">Narkanda <span>at first snow</span></a></li><li><a href="#contact" data-go="5">Vembanad lake <span>at dusk</span></a></li></ol></div></div></section>
+
+<section class="page dusk" id="contact"><div class="stick"><div class="words"><h2>Tell me what you're working on</h2>
+<p>I take on a few projects a year, and I'm always up for a ride.</p>
+<div class="acts"><a class="btn" href="mailto:arjun@example.com">arjun@example.com</a></div>
+<div class="plain"><a href="https://example.com/github">GitHub</a><a href="https://example.com/linkedin">LinkedIn</a><a href="https://example.com/resume">Résumé</a></div>
+<p class="small">Sample name, projects and links, ready to be replaced with yours.</p></div></div></section>
 </main>
-<footer><dl><div><dt>ridden</dt><dd><span id="km">0</span> <small>km</small></dd></div><div><dt>above the sea</dt><dd><span id="alt">5</span> <small>m</small></dd></div></dl>
-<nav id="route" aria-label="Stops on the route"><svg aria-hidden="true"></svg><a href="#start" data-go="0">Kozhikode</a><a href="#forest" data-go="1">Wayanad</a><a href="#road" data-go="2">Hampi</a><a href="#desert" data-go="3">Thar</a><a href="#climb" data-go="4">Spiti</a><a href="#pass" data-go="5">Kunzum La</a><i></i></nav></footer>
-<script src="js/scenery.js"></script>
-<script src="js/ride.js"></script>
+<footer><div aria-live="off"><b id="place">Kaas plateau, Maharashtra</b><span id="sky">Clear after rain</span></div><button id="bell" type="button">Ring the bell</button></footer>
+<script src="js/trail.js"></script>
 </body>
 </html>
