@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dhoop Chhaon ride</title>
+<meta name="claude:search" content="A scroll-driven illustrated bicycle journey across India. Scrolling pedals a rider in a pink kurta from the Kerala coast through Wayanad forest, along a Deccan road past Hampi, over the Thar dunes at sunset, up through Spiti at night and to Kunzum La at first light. Poster-style side-scrolling parallax scene with an elevation-profile menu and a bicycle bell to ring. Also: interactive story, scrollytelling, cycling website.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a332c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Yatra+One&display=swap">
+<style>
+/* One fixed palette: the scene carries its own dawn, noon, dusk and night. */
+:root{--cream:#fff3d9;--pink:#d81e5b;--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;min-width:0}
+html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
+body{margin:0;background:#0a332c;color:var(--cream);color-scheme:dark;font:400 17px/1.5 Mukta,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#world{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;display:block}
+main{position:relative;pointer-events:none;overflow-x:clip}
+.page{height:320vh;height:320lvh}.page:first-child{height:160vh;height:160lvh}.page:last-child{height:200vh;height:200lvh}
+.stick{position:sticky;top:0;height:100vh;height:100svh;padding:clamp(84px,14vh,150px) clamp(20px,6vw,96px) 0}
+.words{max-width:470px}
+h1,h2{font-family:"Yatra One","Noto Sans Devanagari",Georgia,serif;font-weight:400;line-height:1.02;margin:0;text-wrap:balance}
+h1{font-size:clamp(52px,8vw,108px);max-width:6em}h1 span{display:block;font-size:.5em;line-height:1.35;margin-top:.1em}
+h2{font-size:clamp(36px,5vw,64px)}
+p{margin:14px 0 0;max-width:27em;font-size:clamp(17px,1.35vw,20px);text-wrap:pretty}
+.where{font-weight:700}
+.dawn{color:#143a33}.noon{color:#062f3e}.dusk{color:#3a0a16}.first{color:#0e2a47}
+header{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(20px,6vw,96px);pointer-events:none}
+header>*{pointer-events:auto}
+.brand{font:400 21px/44px "Yatra One",serif;color:var(--cream);text-decoration:none;transition:color .3s}
+[data-ink=dark] .brand{color:#0c2b33}
+button{font:600 16px/1 Mukta,sans-serif;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:22px;background:var(--pink);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:9px;transition:transform .16s var(--ease),background .16s}
+button:active{transform:scale(.96)}button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:hover){button:hover{background:#b8134a}}
+.first button{margin-top:22px;pointer-events:auto}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #0a1c2b;border-radius:8px}button:focus-visible{border-radius:22px}
+footer{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:0 clamp(20px,6vw,96px) 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:end}
+dl{margin:0;display:flex;gap:24px}dl div{display:flex;flex-direction:column-reverse}
+dt{font-size:14px;line-height:1.2}dd{margin:0;font:400 27px/1.1 "Yatra One",serif;font-variant-numeric:tabular-nums;white-space:nowrap}dl div:first-child{width:108px}dl div:last-child{width:104px}dd small{font:600 15px Mukta,sans-serif}
+#route{position:relative;height:84px;margin:0 34px 0 8px}
+#route svg{display:block;width:100%;height:50px;overflow:visible;fill:none;stroke:rgba(255,243,217,.42);stroke-width:2;stroke-linejoin:round}#route .done{stroke:var(--cream);stroke-width:3;stroke-dasharray:0 1}
+#route i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--pink);border:3px solid #fff;pointer-events:none}
+#route a{position:absolute;top:0;width:88px;height:84px;margin-left:-44px;padding-top:58px;color:var(--cream);text-decoration:none;text-align:center;font-size:15px;line-height:1.3;white-space:nowrap}
+#route a::before{content:"";position:absolute;left:50%;top:var(--y,20px);width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--cream)}
+#route a[aria-current]{font-weight:700}
+.note{font-size:15px}
+@media(max-width:999px){footer{grid-template-columns:minmax(0,1fr);gap:8px}#route{height:70px;margin:0 30px 0 26px}#route svg{height:38px}#route a{height:70px;padding-top:45px}}
+@media(max-width:699px){.stick{padding-top:78px}header{padding-top:10px}#route{margin:0 12px}#route a{width:52px;margin-left:-26px;font-size:0}#route a[aria-current]{font-size:15px;overflow:visible}#route a[aria-current]:first-of-type{text-align:left;padding-left:18px}#route a[aria-current]:last-of-type{direction:rtl;text-align:left;padding-right:18px}dl{order:-1}dd{font-size:23px}p{margin-top:10px;line-height:1.42}}
+@media(max-height:620px){.stick{padding-top:62px}h2{font-size:34px}h1{font-size:50px}p{font-size:16px;margin-top:8px}}
+</style>
+</head>
+<body data-ink="dark">
+<canvas id="world" role="img" aria-label="An illustrated cyclist in a pink kurta riding a steel roadster across India: palms and hills, deep forest, a Deccan highway, desert dunes, a mountain track at night and a high pass at dawn."></canvas>
+<header><a class="brand" href="#start" data-go="0">धूप छाँव</a>
+<button id="bell" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 0 1 16 0zM2.5 16h19M12 8V5M10 5h4M10.5 19.5h3"/></svg>Ring the bell</button></header>
+<main>
+<section class="page dawn" id="start"><div class="stick"><div class="words"><h1>Dhoop Chhaon</h1>
+<p>Sun and shade. One bicycle, one turn of the sun, and all of India from the Kerala coast to a Himalayan pass.</p><p class="where">Scroll to pedal. Scroll back to turn around.</p></div></div></section>
+<section class="page" id="forest"><div class="stick"><div class="words"><h2>The forest keeps the morning cool</h2>
+<p class="where">Wayanad, Kerala. Red earth trail</p><p>Teak, bamboo and a banyan older than the track that bends around it. The laterite is still damp, so it grips. Elephants have right of way.</p></div></div></section>
+<section class="page noon" id="road"><div class="stick"><div class="words"><h2>Good tar and gulmohar</h2>
+<p class="where">Hampi, Karnataka. Two-lane highway</p><p>The Deccan opens out in boulders the size of houses. Trucks dressed for a wedding ask you to blow your horn. A bell will do. Stop for chai.</p></div></div></section>
+<section class="page dusk" id="desert"><div class="stick"><div class="words"><h2>Then the road gives up</h2>
+<p class="where">Thar, Rajasthan. Soft sand</p><p>Past Jaisalmer the tar slides under the dunes. Let some air out of the tyres, follow the camels and ride for the last of the light.</p></div></div></section>
+<section class="page" id="climb"><div class="stick"><div class="words"><h2>Up by dynamo light</h2>
+<p class="where">Spiti, Himachal Pradesh. Loose stone</p><p>The lamp runs off the wheel. Keep pedalling and the track stays lit. Stop, and the stars take over.</p></div></div></section>
+<section class="page first" id="pass"><div class="stick"><div class="words"><h2>Kunzum La, first light</h2>
+<p>Prayer flags, cold tea from the tiffin, and the whole country downhill behind you.</p><button type="button" data-go="0">Ride back to the sea</button><p class="note">Distances and heights are approximate.</p></div></div></section>
+</main>
+<footer><dl><div><dt>ridden</dt><dd><span id="km">0</span> <small>km</small></dd></div><div><dt>above the sea</dt><dd><span id="alt">5</span> <small>m</small></dd></div></dl>
+<nav id="route" aria-label="Stops on the route"><svg aria-hidden="true"></svg><a href="#start" data-go="0">Kozhikode</a><a href="#forest" data-go="1">Wayanad</a><a href="#road" data-go="2">Hampi</a><a href="#desert" data-go="3">Thar</a><a href="#climb" data-go="4">Spiti</a><a href="#pass" data-go="5">Kunzum La</a><i></i></nav></footer>
+<script src="js/scenery.js"></script>
+<script src="js/ride.js"></script>
+</body>
+</html>
