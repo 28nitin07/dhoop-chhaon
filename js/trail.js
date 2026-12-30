@@ -1,173 +1,188 @@
-// The trail behind the portfolio: painted layers (art/), a rider and a heron drawn as
-// animation cels, and live weather. Scroll position is distance ridden.
+// The trail behind the portfolio, in flat shapes: a few solid colours per scene, no
+// textures and no outlines. Scroll position is distance ridden; between scenes the
+// colours blend, the hills change shape, and trees shrink away or grow in.
 // "u" is scroll in percent of one screen height; world x = u * SPEED.
 'use strict';
 {
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t));
 const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-const $ = s => document.querySelector(s), cv = $('#trail'), ctx = cv.getContext('2d', { alpha: false }), off = document.createElement('canvas'), octx = off.getContext('2d');
+const $ = s => document.querySelector(s), cv = $('#trail'), g = cv.getContext('2d', { alpha: false });
 const still = matchMedia('(prefers-reduced-motion: reduce)'), pages = [...document.querySelectorAll('.page')];
 
-// ---------- scenes; these numbers match paint/scenes.py ----------
+// ---------- scenes ----------
 const SPEED = 4.5, END = 1110, HOLD = [[0, 60], [150, 270], [360, 560], [650, 770], [860, 980], [1070, 1110]], STOP = [0, 210, 460, 710, 920, 1110];
+const KEYS = ['sky', 'cloud', 'sun', 'far', 'mid', 'water', 'hill', 'ground', 'path', 'fore', 'blade', 'leaf', 'leaf2', 'trunk'];
 const SC = [
-  { name: 'Kaas plateau, Maharashtra', sky: 'Clear after rain', up: [860, 760, 330, 330, 330], cloudRes: 1.25, wind: .5, base: '#4d9dcb', amb: null, ink: 'dark', veil: ['#8cc9de', .5] },
-  { name: 'Kodagu, Karnataka', sky: 'Morning mist', up: [860, 0, 640, 640, 640], wind: .15, base: '#c2d6cc', amb: ['#a9c0b6', .2], ink: 'light', veil: ['#dfe9de', .74] },
-  { name: 'Wayanad, Kerala', sky: 'Monsoon rain', up: [860, 860, 400, 300, 430], cloudRes: 1.15, wind: .7, base: '#6f8690', amb: ['#6d8790', .24], ink: 'light', veil: ['#3a4d57', .55] },
-  { name: 'Hampi, Karnataka', sky: 'Dry wind', up: [860, 760, 260, 300, 380], cloudRes: 1.25, wind: 1.6, base: '#c9d2b9', amb: ['#e2a659', .14], ink: 'dark', veil: ['#f3e6c1', .66] },
-  { name: 'Narkanda, Himachal Pradesh', sky: 'First snow', up: [860, 0, 520, 330, 420], wind: .35, base: '#c3cfdb', amb: ['#8ea6cc', .2], ink: 'dark', veil: ['#dce4ec', .74] },
-  { name: 'Vembanad lake, Kerala', sky: 'Dusk', up: [860, 700, 260, 260, 330], cloudRes: 1.25, wind: .25, base: '#37507f', amb: ['#2c3766', .46], ink: 'light', veil: ['#26345f', .86] }
+  { name: 'Kaas plateau, Maharashtra', sky: 'Clear after rain', ink: 'dark', wind: .5, sun: [250, 470, 46, 1], c: ['#93d3e6', '#ffffff', '#fff3c4', '#78b7c6', '#6bb48c', '#93d3e6', '#4a9c6d', '#3b8a5c', '#e9b67c', '#256b4c', '#1b563f', '#2d7a55', '#4a9c6d', '#6d4a3c'] },
+  { name: 'Kodagu, Karnataka', sky: 'Morning mist', ink: 'dark', wind: .15, sun: [120, 400, 88, 1], c: ['#dcebe2', '#eef6ef', '#f8faec', '#c5dbd0', '#a9cbbb', '#dcebe2', '#7eae9a', '#4f8e78', '#c98a62', '#2b6656', '#1f5147', '#5b9780', '#8dbba8', '#54756a'] },
+  { name: 'Wayanad, Kerala', sky: 'Monsoon rain', ink: 'light', wind: .8, sun: [200, 440, 50, 0], c: ['#5d7f92', '#3f5c70', '#5d7f92', '#527686', '#437a78', '#86a9b5', '#3b8064', '#2f6f56', '#9a7864', '#1d4d44', '#153c38', '#2a6a53', '#3f8a66', '#4a3b3d'] },
+  { name: 'Hampi, Karnataka', sky: 'Dry wind', ink: 'dark', wind: 1.5, sun: [190, 310, 96, 1], c: ['#fbd58a', '#fde7b8', '#fff3cf', '#eeb06d', '#e0975a', '#fbd58a', '#d39a45', '#bf8436', '#f6dcaa', '#8a5529', '#6e411f', '#7d8b3f', '#9aa34e', '#6d4630'] },
+  { name: 'Narkanda, Himachal Pradesh', sky: 'First snow', ink: 'dark', wind: .35, sun: [330, 480, 40, .9], c: ['#bcd6e8', '#dbe9f3', '#f7fbfd', '#8dadc9', '#c9dcea', '#bcd6e8', '#e3eef5', '#f6fafc', '#b4c6d8', '#d5e3ee', '#a9bfd3', '#2f6668', '#3f7d7a', '#4b4550'] },
+  { name: 'Vembanad lake, Kerala', sky: 'Dusk', ink: 'light', wind: .25, sun: [250, 128, 92, 1], c: ['#434482', '#5b5598', '#ffb072', '#5f5596', '#464684', '#8b74ab', '#323a70', '#28305f', '#7d6796', '#1b2249', '#131938', '#222c58', '#303b6d', '#1b2147'] }
 ];
-const TS = i => i ? HOLD[i - 1][1] : 0, TE = i => i < 5 ? HOLD[i + 1][0] : END, RES = [1.1, 0, 1.15, 1.25, 1.4], NAMES = ['sky', 'cloud', 'far', 'mid', 'ground'];
-function load(i) { const S = SC[i]; if (S.p) return S.p; S.img = {}; return S.p = Promise.all([...NAMES, 'tuft'].map(k => k === 'cloud' && !S.up[1] ? 0 : new Promise(r => { const m = new Image(); m.decoding = 'async'; m.onload = () => Promise.race([m.decode ? m.decode().catch(() => {}) : 0, new Promise(q => setTimeout(q, 800))]).then(() => { S.img[k] = m; dirty = true; r(); }); m.onerror = () => r(); m.src = `art/${i}-${k}.webp`; }))); }
-let dirty = true;
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), css = a => `rgb(${a.map(Math.round)})`, mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+for (const S of SC) S.c = S.c.map(rgb);
 
 // ---------- view ----------
-let W, Hh, s, vw, vh, rx, base, dpr, unit;
-const land = x => 11 * Math.sin(x / 310) + 6 * Math.sin(x / 137 + 1) + 2.5 * Math.sin(x / 61);
+let W, Hh, s, vw, vh, rx, base, dpr, unit, small, dirty = true;
+const land = x => 9 * Math.sin(x / 310) + 5 * Math.sin(x / 137 + 1);
 function size() {
-  W = cv.clientWidth; Hh = cv.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2); if (W * Hh * dpr * dpr > 5.5e6) dpr = Math.sqrt(5.5e6 / W / Hh); for (const c of [cv, off]) { c.width = W * dpr; c.height = Hh * dpr; }
-  s = Math.max(Hh / 800, W / 1500); vw = W / s; vh = Hh / s; rx = vw < 620 ? vw * .47 : Math.min(vw * .59, 840); base = vh - 176; unit = pages[1].offsetTop / 150; dirty = true;
+  W = cv.clientWidth; Hh = cv.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = Hh * dpr;
+  s = Math.max(Hh / 800, W / 1500); vw = W / s; vh = Hh / s; small = vw < 900; rx = small ? vw * .45 : Math.min(vw * .62, 880); base = vh - 160; unit = pages[1].offsetTop / 150; dirty = true;
 }
 const scrollU = () => clamp(scrollY / Math.max(unit, .01), 0, END), sceneAt = u => { for (let i = 0; i < 5; i++) if (u < (HOLD[i][1] + HOLD[i + 1][0]) / 2) return i; return 5; };
 
-let R = 0, V = 0, T = 0, last = 0, wheel = 0, crank = 0, face = 1, dir = 1, rung = 0, gust = 0, lift = 0; const drops = [];
+let R = 0, V = 0, T = 0, last = 0, wheel = 0, crank = 0, face = 1, dir = 1, rung = 0, lift = 0;
+let A = 0, P = 0, M = 0, K = {}, wind = .5, hue = null; // current scene, progress to the next, its eased form, colours
 
-function paint(g, i, u) {
-  const S = SC[i], m = S.img || {}, d = (u - TS(i)) * SPEED, sh = rx - 840, put = (im, x, up, res) => im && g.drawImage(im, x, base - up, im.width / res, im.height / res), calm = still.matches;
-  g.fillStyle = S.base; g.fillRect(0, 0, vw, vh);
-  if (m.sky) { const h = Math.max(890, base + 40), k = h / 890; g.drawImage(m.sky, (vw - 1600 * k) / 2, base + 30 - h, 1600 * k, h); }
-  put(m.cloud, -420 + sh - d * .035 - (calm ? 0 : 130 * Math.sin(T / 75)), S.up[1], S.cloudRes); put(m.far, Math.min(0, sh) - d * .1, S.up[2], RES[2]);
-  if (i === 1) mist(g, .6, -150, 1); if (i === 2) mist(g, .5, -120, 2);
-  put(m.mid, Math.min(0, sh) - d * .35, S.up[3], RES[3]);
-  if (i === 1) { mist(g, .55, -90, 3); shafts(g); } if (i === 5) glints(g);
-  // haze behind the words, so passing trees dissolve instead of colliding with them
-  const [a, b] = HOLD[i], o = clamp(1 - Math.max(a - u, u - b) / 45, 0, 1);
-  put(m.ground, TS(i) * SPEED - 920 - (u * SPEED - rx), S.up[4], RES[4]);
-  if (o > 0 && S.veil[1]) { const w = W < 700 ? vw * 1.05 : Math.min(vw * .52, 690), h = W < 700 ? Math.min(base * .74, 460) : base * .72, c = S.veil[0], A = Math.round(S.veil[1] * o * 255).toString(16).padStart(2, '0'); g.save(); g.translate(W < 700 ? vw * .42 : vw * .17, W < 700 ? base * .26 : base * .36); g.scale(w, h); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, c + A); q.addColorStop(.5, c + Math.round(S.veil[1] * o * 215).toString(16).padStart(2, '0')); q.addColorStop(1, c + '00'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); }
-  if (i === 1 || i === 2) { // a darker top edge keeps the menu readable
-    const c = i === 1 ? '14,42,37' : '28,41,50', q = g.createLinearGradient(0, 0, 0, 130); q.addColorStop(0, `rgba(${c},.88)`); q.addColorStop(.45, `rgba(${c},.66)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, vw, 130);
+// ---------- shapes ----------
+const fill = (c, d) => { g.fillStyle = c; g.fill(typeof d === 'string' ? new Path2D(d) : d); };
+const disc = (c, x, y, a, b = a, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); };
+const line = (c, w, ...p) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+const pill = (c, x, y, w, h) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); };
+function band(c, top, step = 8) { g.fillStyle = c; g.beginPath(); g.moveTo(-10, vh + 10); for (let x = -10; x <= vw + step; x += step) g.lineTo(x, top(x)); g.lineTo(vw + 20, vh + 10); g.fill(); }
+function cloud(c, x, y, k) { g.fillStyle = c; g.beginPath(); for (const [a, b, r] of [[-78, -24, 24], [-42, -46, 36], [8, -66, 48], [54, -40, 36], [88, -22, 22]]) { g.moveTo(x + (a + r) * k, y + b * k); g.arc(x + a * k, y + b * k, r * k, 0, TAU); } g.roundRect(x - 102 * k, y - 44 * k, 212 * k, 44 * k, 22 * k); g.fill(); }
+
+// how much of scene i stands at screen x: the change sweeps in from ahead
+const grow = (i, x) => { const k = clamp(P * 1.7 - (1 - x / vw) * .7, 0, 1); if (i === A) return 1 - smooth(k / .5); const t = clamp((k - .42) / .58, 0, 1) - 1; return t === -1 ? 0 : Math.max(0, 1 + 2.2 * t * t * t + 1.2 * t * t); };
+const weight = i => i === A ? 1 - M : i === A + 1 ? M : 0;
+// scenery keeps low beside the words so nothing crosses them
+const room = x => small ? .68 : lerp(.46, 1, smooth((x - 560) / 260));
+function field(i, par, step, seed, y, draw) { if (weight(i) === 0 && i !== A) return; const X0 = R * par - rx; for (let j = Math.floor((X0 - 200) / step); j * step < X0 + vw + 200; j++) { const n = j * 7 + seed, x = (j + .5 + (hash(n) - .5) * .6) * step - X0, k = grow(i, x); if (k < .02) continue; g.save(); g.translate(x, y(x + X0)); g.scale(k, k); draw(n, x); g.restore(); } }
+
+const tree = (h, n) => { const l = css(K.leaf), l2 = css(K.leaf2); fill(css(K.trunk), `M${-h * .035} 2L${-h * .02} ${-h * .6}H${h * .02}L${h * .04} 2Z`); disc(l, 0, -h * .7, h * .3); disc(l, -h * .24, -h * .54, h * .2); disc(l, h * .25, -h * .56, h * .21); disc(l2, -h * .07, -h * .77, h * .18); disc(l2, -h * .27, -h * .58, h * .1); };
+const bush = (h) => { const l = css(K.leaf); g.fillStyle = l; g.beginPath(); g.arc(-h * .6, 0, h * .6, Math.PI, 0); g.arc(h * .15, 0, h, Math.PI, 0); g.arc(h * 1.05, 0, h * .55, Math.PI, 0); g.fill(); };
+const palm = (h, n) => { const b = (hash(n + 2) - .5) * h * .3, sw = still.matches ? 0 : Math.sin(T * 1.4 + n) * .05 * wind; g.strokeStyle = css(K.trunk); g.lineCap = 'round'; g.lineWidth = h * .035; g.beginPath(); g.moveTo(0, 2); g.quadraticCurveTo(b * .1, -h * .5, b, -h); g.stroke(); g.translate(b, -h); for (const [a, l, c] of [[-2.95, .36, 1], [-.2, .36, 1], [-2.45, .37, 0], [-.7, .37, 0], [-1.85, .3, 1], [-1.25, .32, 0], [2.75, .3, 0], [.4, .3, 1]]) { g.save(); g.rotate(a + sw); const L = h * l, f = Math.cos(a) < 0 ? -1 : 1; fill(css(c ? K.leaf2 : K.leaf), `M0 0Q${L * .5} ${-L * .26 * f} ${L} ${L * .22 * f}Q${L * .5} ${L * .08 * f} 0 0Z`); g.restore(); } disc(css(K.trunk), 0, 2, h * .022); };
+const deodar = h => { fill(css(K.trunk), `M${-h * .025} 2V${-h * .3}H${h * .025}V2Z`); for (let k = 0; k < 4; k++) { const y = -h * (.1 + k * .2), w = h * (.27 - k * .052), t = y - h * .33; fill(css(k % 2 ? K.leaf2 : K.leaf), `M0 ${t}L${w} ${y - 4}Q${w * 1.02} ${y + 2} ${w * .9} ${y}Q0 ${y - h * .03} ${-w * .9} ${y}Q${-w * 1.02} ${y + 2} ${-w} ${y - 4}Z`); } g.globalAlpha = weight(4); for (let k = 0; k < 4; k++) { const y = -h * (.1 + k * .2), w = h * (.27 - k * .052), t = y - h * .33; fill('#fff', k === 3 ? `M0 ${t}L${w * .52} ${lerp(t, y, .52)}Q${w * .2} ${lerp(t, y, .42)} 0 ${lerp(t, y, .56)}Q${-w * .24} ${lerp(t, y, .42)} ${-w * .52} ${lerp(t, y, .52)}Z` : `M${-w} ${y - 4}L${-w * .56} ${lerp(t, y, .56)}Q${-w * .36} ${lerp(t, y, .78)} ${-w * .3} ${y - h * .06}Q${-w * .6} ${y - h * .05} ${-w} ${y - 4}Z`); } g.globalAlpha = 1; };
+const house = (k, lit) => { g.scale(k, k); fill(css(mix(rgb('#f6e6cf'), K.ground, hue ? .5 : .05)), 'M-34 2V-34H34V2Z'); fill(css(mix(rgb('#c9553f'), K.ground, hue ? .4 : 0)), 'M-46 -32L-26 -60H26L46 -32Z'); fill(lit ? '#ffd27a' : css(K.trunk), 'M-22 -24H-8V-10H-22Z'); fill(css(K.trunk), 'M8 2V-24H22V2Z'); };
+const mandapa = k => { g.scale(k, k); const a = css(mix(rgb('#c98a5b'), K.far, .15)), b = css(mix(rgb('#a96a42'), K.far, .1)); fill(b, 'M-62 2V-8H62V2Z'); for (const x of [-50, -18, 12, 42]) fill(a, `M${x} -8V-56H${x + 9}V-8Z`); fill(b, 'M-66 -56V-66H66V-56Z'); fill(a, 'M-46 -66L-38 -78H38L46 -66ZM-26 -78L-18 -90H18L26 -78ZM-8 -90L-5 -104H5L8 -90Z'); };
+const rocks = (k, n) => { g.scale(k, k); const a = css(mix(rgb('#d99a68'), K.far, .2)), b = css(mix(rgb('#b97548'), K.far, .15)); fill(b, 'M-40 2C-46 -26 -22 -36 -4 -30C8 -26 10 -10 8 2Z'); fill(a, 'M-8 2C-12 -22 12 -32 32 -24C48 -18 46 -4 44 2Z'); if (hash(n) > .4) fill(a, 'M-26 -31C-28 -50 -8 -58 6 -50C18 -44 14 -30 6 -27Z'); };
+const boat = () => { fill(css(mix(rgb('#1c2147'), K.hill, .2)), 'M-66 -10Q-50 6 -30 6H34Q58 6 78 -16Q56 -8 30 -8H-34Q-54 -8 -66 -10Z'); fill('#c98d62', 'M-36 -8C-36 -34 -18 -40 0 -40C20 -40 36 -32 36 -8Z'); fill('#ffd27a', 'M-20 -10V-24H-8V-10ZM2 -10V-24H14V-10Z'); };
+const flower = n => { const h = 14 + hash(n + 3) * 16, c = ['#f49ac1', '#fff', '#ffd75e'][Math.floor(hash(n + 5) * 3)], w = still.matches ? 0 : Math.sin(T * 1.6 + n) * 2; line(css(K.leaf), 1.8, 0, 2, w, -h); disc(c, w, -h, 4.4); };
+const blades = (c, h) => { const w = still.matches ? 0 : (Math.sin(T * (1.2 + wind)) * .1 + (wind > 1 ? .16 : 0)) * h * Math.min(wind, 1.2); fill(c, `M${-h * .3} 4Q${-h * .26} ${-h * .4} ${-h * .42 + w} ${-h * .72}Q${-h * .1} ${-h * .34} ${-h * .08} 4ZM${-h * .12} 4Q${-h * .04} ${-h * .5} ${h * .03 + w * 1.4} ${-h}Q${h * .1} ${-h * .5} ${h * .12} 4ZM${h * .08} 4Q${h * .12} ${-h * .4} ${h * .4 + w} ${-h * .66}Q${h * .3} ${-h * .3} ${h * .3} 4Z`); };
+
+// far ridges, one outline per scene, blended while the scenes change
+const tent = x => { let h = 0; for (let j = Math.floor(x / 300) - 1; j <= Math.floor(x / 300) + 1; j++) h = Math.max(h, (190 + hash(j + 3) * 150) * (1 - Math.abs(x - (j + .3 + hash(j) * .4) * 300) / 235)); return 70 + h; };
+const RIDGE = [
+  x => 92 + 104 * smooth(Math.sin(x / 150 + 1.2) * 1.5 + .25) + 6 * Math.sin(x / 50), x => 92 + 26 * Math.sin(x / 190), x => 112 + 52 * Math.sin(x / 165) + 16 * Math.sin(x / 71),
+  x => 66 + 52 * Math.abs(Math.sin(x / 120)) ** .6, tent, x => 84 + 34 * Math.sin(x / 210) + 12 * Math.sin(x / 83)];
+
+function scenery(u) {
+  const c = {}, B = A < 5 ? A + 1 : A; KEYS.forEach((k, i) => { c[k] = mix(SC[A].c[i], SC[B].c[i], M); }); K = c;
+  const calm = still.matches, t = calm ? 0 : T, both = [A, A + 1].filter(i => i < 6), low = x => base - x;
+  g.fillStyle = css(c.sky); g.fillRect(0, 0, vw, vh);
+  if (weight(5)) for (let k = 0; k < 46; k++) { g.globalAlpha = weight(5) * (.45 + .4 * Math.sin(t * 1.2 + k * 2)); disc('#fff', hash(k) * vw, hash(k + 70) * base * .62, 1 + hash(k + 9) * 1.1); } g.globalAlpha = 1;
+  const sa = SC[A].sun, sb = SC[B].sun, su = sa.map((v, i) => lerp(v, sb[i], M)), sx = rx + su[0] * (small ? .42 : 1), sr = su[2] * (small ? .72 : 1), sy = base - su[1] * (small && su[1] > 200 ? .72 : 1);
+  if (small) su[3] *= 1 - weight(4); g.globalAlpha = su[3] * .28; disc(css(c.sun), sx, sy, sr * 1.4); g.globalAlpha = su[3]; disc(css(c.sun), sx, sy, sr); g.globalAlpha = 1;
+  // clouds
+  if (weight(0) || weight(3) || weight(4) || weight(5)) { const a = Math.max(weight(0), weight(3), weight(4), weight(5)); g.globalAlpha = a; const f = css(c.cloud), sway = 30 * Math.sin(t / 40), o = R * .012; if (small) { cloud(f, rx + 95 + sway * .5 - o, base - 208, .56); cloud(f, 34 - sway * .4, base - 150, .4); } else { cloud(f, rx + 40 + sway - o, base - 330, 1.5); cloud(f, rx + 500 - sway - o, base - 270, .8); cloud(f, rx - 160 - sway * .4 - o, base - 205, .42); } g.globalAlpha = 1; }
+  if (weight(2)) { const d = (1 - weight(2)) * -230; for (const [q, y, r, sp] of [[.45, 40, 92, 5], [0, 0, 84, 9]]) { g.fillStyle = css(mix(c.cloud, c.sky, q)); g.beginPath(); g.rect(-10, -10, vw + 20, y + d + 30); const off = (t * sp + R * .04) % 150; for (let x = -160 - off; x < vw + 180; x += 75) { const n = Math.round((x + off) / 75), rr = r * (.7 + .4 * hash(n + 31)); g.moveTo(x + rr, y + d + 16); g.arc(x, y + d + 16, rr, 0, TAU); } g.fill(); } }
+  // hills
+  const fr = x => { const X = x + R * .1; let h = RIDGE[A](X); if (M) h = lerp(h, RIDGE[B](X), M); return h * lerp(small ? .72 : .66, small ? .72 : 1, small ? 0 : smooth((x - 480) / 320)); };
+  band(css(c.far), x => low(fr(x)), 5);
+  if (weight(4)) { g.save(); g.globalAlpha = weight(4); g.beginPath(); for (let x = -10; x <= vw + 10; x += 5) g.lineTo(x, low(fr(x))); for (let x = vw + 10; x >= -10; x -= 5) { const X = x + R * .1; g.lineTo(x, Math.max(low(fr(x)), low((small ? 172 : 246) + 18 * (Math.abs((X / 46) % 2 - 1) - .5) * 2))); } g.fillStyle = '#fff'; g.fill(); g.restore(); }
+  for (const i of both) if (i === 1) { field(1, .16, 74, 11, () => base + 4, (n, x) => { const w = 9 + hash(n + 1) * 9; fill(css(c.far), `M${-w} 0L${-w * .6} ${-base}H${w * .6}L${w} 0Z`); }); }
+  band(css(c.mid), x => low(50 + 17 * Math.sin((x + R * .2) / 170) + 9 * Math.sin((x + R * .2) / 77)));
+  const my = X => low(47 + 17 * Math.sin(X / 170) + 9 * Math.sin(X / 77));
+  for (const i of both) if (i === 0 || i === 3 || i === 5) field(i, .2, 128, 5, X => my(X + rx), n => { g.globalAlpha = .55; bush(9 + hash(n) * 9); g.globalAlpha = 1; });
+  const wt = Math.max(weight(2), weight(5));
+  if (wt) { g.globalAlpha = wt; g.fillStyle = css(c.water); g.fillRect(0, base - 46, vw, 60); for (let k = 0; k < 16; k++) { const x = ((hash(k) * (vw + 200) - R * .3) % (vw + 200) + vw + 200) % (vw + 200) - 100; pill(css(mix(c.water, [255, 255, 255], .28)), x + Math.sin(t * .7 + k) * 6, base - 42 + hash(k + 4) * 26, 18 + hash(k + 8) * 44, 2.4); } if (weight(5)) for (let k = 0; k < 4; k++) { g.globalAlpha = weight(5) * .85; const w = (84 - k * 15) * (1 + .08 * Math.sin(t * 1.3 + k)); pill(css(c.sun), sx - w / 2, base - 43 + k * 7.5, w, 3.4); } g.globalAlpha = 1; }
+  if (weight(5)) { const x = rx + (small ? -120 : -250) - (R - STOP[5] * SPEED) * .3; g.save(); g.translate(x, base - 24 + Math.sin(t) * 1.2); const k = grow(5, x) * .9; g.scale(k, k); boat(); g.restore(); }
+  for (const i of both) if (i === 1) { // tall shola trunks, fading into the mist behind the words
+    field(1, .45, 168, 23, () => base + 6, (n, x) => { const w = 13 + hash(n + 1) * 9, q = small ? .72 : lerp(.8, .12, smooth((x - 480) / 340)), k = css(mix(c.trunk, c.sky, q)); fill(k, `M${-w * 1.5} 4Q${-w} -30 ${-w * .75} -150L${-w * .5} ${-base - 20}H${w * .5}L${w * .8} -150Q${w} -30 ${w * 1.6} 4Z`); line(k, w * .55, 0, -base * .62, (hash(n) > .5 ? 1 : -1) * 62, -base * .86); });
+    const d = -190 * (1 - weight(1)); for (const [q, y, r] of [[.55, 12, 58], [.1, -14, 54]]) { g.fillStyle = css(mix(c.leaf2, c.sky, q)); g.beginPath(); g.rect(-10, -30, vw + 20, y + d + 40); const o = R * (.45 - q * .3) % 116; for (let x = -130 - o; x < vw + 130; x += 58) { const rr = r * (.72 + .4 * hash(Math.round((x + o) / 58) % 2 + q * 9)); g.moveTo(x + rr, y + d + 12); g.arc(x, y + d + 12, rr, 0, TAU); } g.fill(); }
+    g.globalAlpha = weight(1); for (let k = 0; k < 5; k++) { const w = 260 + hash(k) * 260, x = ((hash(k + 3) * (vw + 600) + t * (6 + k * 2) - R * .3) % (vw + 600) + vw + 600) % (vw + 600) - 400; g.globalAlpha = weight(1) * .55; pill(css(c.cloud), x, base - 66 - hash(k + 6) * 150, w, 20 + hash(k + 1) * 12); } g.globalAlpha = 1; }
+  const hy = X => low(lerp(27, 13, wt) + lerp(9, 4, wt) * Math.sin(X / 120)); band(css(c.hill), x => hy(x + R * .5));
+  for (const i of both) {
+    if (i === 0) { field(0, .5, 430, 3, X => hy(X + rx) + 5, (n, x) => tree((130 + hash(n) * 70) * room(x), n)); field(0, .5, 900, 41, X => hy(X + rx) + 4, () => house(.62)); }
+    if (i === 2) { field(2, .5, 190, 3, X => hy(X + rx) + 5, (n, x) => palm((170 + hash(n) * 60) * Math.max(.72, room(x)), n)); field(2, .5, 760, 41, X => hy(X + rx) + 5, () => house(.8, true)); field(2, .5, 260, 71, X => hy(X + rx) + 6, n => bush(20 + hash(n) * 12)); }
+    if (i === 3) { field(3, .5, 520, 17, X => hy(X + rx) + 5, (n, x) => tree((110 + hash(n) * 60) * room(x), n)); field(3, .5, 330, 3, X => hy(X + rx) + 5, (n, x) => rocks((.8 + hash(n + 1) * .7) * Math.max(.7, room(x)), n)); field(3, .5, 1050, 45, X => hy(X + rx) + 5, (n, x) => mandapa(1.15 * Math.max(.6, room(x)))); }
+    if (i === 4) field(4, .5, 112, 3, X => hy(X + rx) + 5, (n, x) => deodar((105 + hash(n) * 75) * room(x)));
+    if (i === 5) { field(5, .5, 330, 3, X => hy(X + rx) + 5, (n, x) => palm((150 + hash(n) * 60) * room(x), n)); field(5, .5, 240, 71, X => hy(X + rx) + 6, n => bush(14 + hash(n) * 10)); }
   }
+  // the bank, then the track
+  const G = X => base + land(X); band(css(c.ground), x => G(x + R - rx) - 13);
+  for (const i of both) { if (i === 0) field(0, 1, 21, 9, X => G(X) - 9, flower); else if (i === 4) field(4, 1, 540, 9, X => G(X) - 8, (n, x) => deodar((190 + hash(n) * 60) * room(x))); field(i, 1, i === 4 ? 120 : 64, 19, X => G(X) - 8, n => blades(css(i === 4 ? c.blade : c.leaf), 15 + hash(n) * 12)); }
+  band(css(c.path), x => G(x + R - rx) - 2);
+  g.globalAlpha = .5; for (let j = Math.floor((R - rx) / 62); j * 62 < R - rx + vw; j++) { const X = (j + hash(j)) * 62, y = G(X) + 5 + hash(j + 4) * 13; pill(css(mix(c.path, c.trunk, .3)), X - R + rx, y, 7 + hash(j + 8) * 16, 2.6); } g.globalAlpha = 1;
+  if (weight(2)) { g.globalAlpha = weight(2); field(2, 1, 210, 61, X => G(X) + 14, n => disc(css(c.water), 0, 0, 30 + hash(n) * 22, 3.6)); g.globalAlpha = 1; }
 }
-function soft(g, x, y, rw, rh, c, a) { g.save(); g.translate(x, y); g.scale(rw, rh); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(.55, `rgba(${c},${a * .5})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); }
-function mist(g, a, y, k) { const t = still.matches ? 0 : T, sp = vw + 900; for (let i = 0; i < 4; i++) { const x = ((hash(i + k * 9) * sp + t * (7 + k * 3 + i * 2) - R * .1 * k) % sp + sp) % sp - 450; soft(g, x, base + y - hash(i * 3 + k) * 90, 420, 62 + hash(i + k) * 46, '233,240,232', a * (.5 + hash(i + 5 * k) * .5)); } }
-function shafts(g) { g.save(); const t = still.matches ? 0 : T; for (let i = 0; i < 5; i++) { const x = rx - 60 + i * 120 - R * .06 % 70, w = 30 + i * 12, a = .2 + .07 * Math.sin(t * .4 + i * 2), q = g.createLinearGradient(0, base - 640, 0, base); q.addColorStop(0, `rgba(255,252,222,${a})`); q.addColorStop(1, 'rgba(255,250,215,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x, base - 680); g.lineTo(x + w, base - 680); g.lineTo(x - 210 + w * 2.6, base); g.lineTo(x - 240, base); g.fill(); } g.restore(); }
-function glints(g) { const t = still.matches ? 1 : T; for (let i = 0; i < 46; i++) { const x = ((hash(i) * 1700 - R * .35) % 1700 + 1700) % 1700 - 100, y = base - 62 + hash(i + 40) * 46, a = Math.max(0, Math.sin(t * (.8 + hash(i + 9)) + i * 2.4)); g.fillStyle = `rgba(255,214,170,${a * .55})`; g.fillRect(x, y, 6 + hash(i + 3) * 18, 1.1); } }
+function front() {
+  const c = K; band(css(c.fore), x => base + land(x + R - rx) + 25 + 3 * Math.sin((x + R - rx) / 43));
+  for (const i of [A, A + 1]) if (i < 6) { field(i, 1, i === 4 ? 150 : 88, 29, X => base + land(X) + 30, n => blades(css(c.fore), 17 + hash(n) * 12)); if (i === 0) field(0, 1.1, 58, 13, () => base + 66, n => { g.translate(0, hash(n + 1) * 30); disc(['#f49ac1', '#fff', '#ffd75e'][Math.floor(hash(n + 5) * 3)], 0, 0, 4.6); }); field(i, 1.3, i === 4 ? 260 : 150, 37, () => vh + 6, n => blades(css(c.blade), 62 + hash(n) * 50)); }
+}
 
-function tufts(g, S, i, par, y, k, step, seed) { // painted clumps that lean with the wind
-  const im = S.img && S.img.tuft; if (!im) return; const X0 = R * par - rx, w = S.wind, t = still.matches ? 0 : T; for (let j = Math.floor((X0 - 80) / step); j * step < X0 + vw + 80; j++) { const x = (j + hash(j + seed)) * step - X0, v = Math.floor(hash(j + seed + 3) * 3), q = k * (.6 + hash(j + seed + 6) * .7), sway = w * (.1 + .13 * Math.sin(t * (1.5 + w) - x / 90 + hash(j) * 2)) + (S === SC[3] ? .22 : 0) + gust * .12; const gy = par === 1 ? land(x + X0) * 1 + base + y : base + y + hash(j + 2) * 26; g.save(); g.translate(x, gy); g.transform(1, 0, -sway, 1, 0, 0); g.drawImage(im, v * 280, 0, 280, 216, -70 * q, -100 * q, 140 * q, 108 * q); if (S === SC[4]) soft(g, 0, 5 * q, 52 * q, 13 * q, '218,227,238', 1); g.restore(); }
+// ---------- rider and heron ----------
+const tone = new Map(), C = h => { if (!hue) return h; const k = h + hue[1].toFixed(2) + hue[0]; if (!tone.has(k)) { if (tone.size > 600) tone.clear(); tone.set(k, css(mix(rgb(h), hue[0], hue[1]))); } return tone.get(k); };
+const joint = (hx, hy, tx, ty, a, b) => { const m = Math.min(Math.hypot(tx - hx, ty - hy), a + b - .3), q = Math.acos(clamp((a * a + m * m - b * b) / (2 * a * m), -1, 1)), th = Math.atan2(ty - hy, tx - hx); return sg => [hx + Math.cos(th - q * sg) * a, hy + Math.sin(th - q * sg) * a]; };
+function rider(i) {
+  const t = still.matches ? .8 : T, sp = clamp(Math.abs(V) / 420, 0, 1), rain = i === 2, snow = i === 4, bob = still.matches ? 0 : Math.sin(crank * 2) * (.4 + sp * .7), air = clamp(sp * .8 + wind * .3, 0, 1.2), fl = still.matches ? 0 : Math.sin(t * 7) * air;
+  const tyre = C('#2a2740'), red = C('#e2533f'), steel = C('#f2ede2'), skin = C('#c17f57'), skin2 = C('#a86a46'), hair = C('#2b2238'), trou = C(snow ? '#4a4460' : '#3b4a7a'), trou2 = C(snow ? '#37334b' : '#2c385f'), top = C(rain ? '#f9c440' : snow ? '#2f7f8c' : '#fff7e8'), top2 = C(rain ? '#dba02c' : snow ? '#246673' : '#dcd3c6');
+  for (const x of [-57, 57]) { g.strokeStyle = tyre; g.lineWidth = 5; g.beginPath(); g.arc(x, -34, 31, 0, TAU); g.stroke(); g.strokeStyle = steel; g.lineWidth = 1.1; g.globalAlpha = Math.abs(V) > 900 ? .4 : .85; g.beginPath(); for (let k = 0; k < 5; k++) { const a = wheel + k * Math.PI / 5; g.moveTo(x - Math.cos(a) * 28, -34 - Math.sin(a) * 28); g.lineTo(x + Math.cos(a) * 28, -34 + Math.sin(a) * 28); } g.stroke(); g.globalAlpha = 1; disc(tyre, x, -34, 4.5); }
+  const BB = [-7, -31], foot = a => [BB[0] + Math.cos(a) * 16, BB[1] + Math.sin(a) * 16], hip = [-24, -99 - bob], sh = [-3 + sp * 5, -146 - bob + sp * 1.5], grip = [28, -101], hd = [8 + sp * 6, -175 - bob + sp * 2.5];
+  const leg = (a, near) => { const p = foot(a), an = [p[0] - 5, p[1] - 9], k = joint(...hip, ...an, 44, 43)(1); line(near ? skin : skin2, 7.5, k[0], k[1], an[0], an[1]); line(near ? trou : trou2, 16, ...hip, ...k); line(near ? trou : trou2, 13, ...k, lerp(k[0], an[0], .55), lerp(k[1], an[1], .55)); fill(near ? C('#ffffff') : C('#cfcbd0'), `M${an[0] - 7} ${an[1] + 9}V${an[1]}Q${an[0]} ${an[1] - 4} ${an[0] + 5} ${an[1] + 1}Q${an[0] + 17} ${an[1] + 2} ${an[0] + 17} ${an[1] + 9}Z`); };
+  leg(crank + Math.PI, false); line(tyre, 3, ...BB, ...foot(crank + Math.PI));
+  line(tyre, 3, -92, -73, -34, -75); line(tyre, 2.4, -86, -73, -57, -34); g.fillStyle = C('#f2a65a'); g.beginPath(); g.roundRect(-92, -94, 38, 19, 9); g.fill(); g.fillStyle = C('#d9853d'); g.fillRect(-82, -94, 4, 19); g.fillRect(-68, -94, 4, 19);
+  line(red, 5, -57, -34, ...BB, 38, -72); line(red, 5, -57, -34, -23, -82); line(red, 5, ...BB, -25, -91); line(red, 5, -22, -80, 36, -87); line(red, 5, 35, -94, 41, -66, 57, -34); line(tyre, 4, 35, -94, 34, -106, 20, -101); line(tyre, 6.5, -40, -94, -14, -94); disc(tyre, ...BB, 7.5); disc(steel, ...BB, 3); disc(i === 5 ? '#fff0b0' : steel, 48, -86, 6);
+  line(tyre, 3, ...BB, ...foot(crank)); leg(crank, true);
+  const [hx, hy] = hip, [X, Y] = sh, B = 6 + air * 11;
+  if (snow) fill(red, `M${hd[0] - 10} ${hd[1] + 15}C${hd[0] - 26} ${hd[1] + 14 + fl * 3} ${hd[0] - 38} ${hd[1] + 14 - fl * 3} ${hd[0] - 52 - B} ${hd[1] + 18 + fl * 6}L${hd[0] - 49 - B} ${hd[1] + 29 + fl * 6}C${hd[0] - 34} ${hd[1] + 26} ${hd[0] - 20} ${hd[1] + 28} ${hd[0] - 6} ${hd[1] + 25}Z`);
+  line(skin2, 10, X + 1, Y, hd[0] - 1, hd[1] + 10);
+  const hem = rain ? 15 : 7, out = rain ? 26 : 13;
+  const body = new Path2D(`M${X + 7} ${Y - 6}C${X + 20} ${Y + 12} ${hx + 28} ${hy - 24} ${hx + 25} ${hy + (rain ? 5 : 0)}Q${hx + 4} ${hy + hem + 3} ${hx - out - B * .6} ${hy + hem + fl * 2}C${hx - 16} ${hy - 10} ${hx - 13} ${hy - 34} ${X - 12} ${Y}Q${X - 3} ${Y - 10} ${X + 7} ${Y - 6}Z`); fill(top, body);
+  g.save(); g.clip(body); fill(top2, `M${X - 16} ${Y - 4}C${hx - 2} ${hy - 32} ${hx + 2} ${hy - 12} ${hx - 5} ${hy + 30}L${hx - 60} ${hy + 30}L${hx - 40} ${hy - 40}Z`); g.restore();
+  if (!rain) { line(C('#8a5638'), 2.4, X + 3, Y - 3, hx - 4, hy - 14); g.fillStyle = C('#8a5638'); g.beginPath(); g.roundRect(hx - 18, hy - 20, 22, 20, 5); g.fill(); }
+  const e = joint(X, Y + 6, grip[0] - 2, grip[1], 30, 30)(-1), q = rain || snow ? .8 : .1; line(skin, 7, ...e, grip[0] - 2, grip[1]); line(top2, 13.5, X, Y + 6, ...e, lerp(e[0], grip[0], q), lerp(e[1], grip[1], q)); line(top, 11, X, Y + 5, e[0], e[1] - 1, lerp(e[0], grip[0], q), lerp(e[1], grip[1], q) - 1); disc(skin, grip[0] - 1, grip[1], 4.6);
+  g.save(); g.translate(...hd); const h = air * 8;
+  if (!rain) fill(hair, `M-4 -16C-18 -16 -20 -4 ${-24 - h} ${1 + fl}L${-17 - h * .4} ${4 + fl}L${-22 - h * .7} ${12 + fl * 1.4}Q-10 14 -2 9Z`);
+  fill(skin, 'M-9 -12C0 -20 14 -15 14 -3Q18 3 16.6 5Q14.4 6 14 9C13 16 3 17 -2 13C-8 9 -12 0 -9 -12Z'); disc(hair, 9.4, 1.4, 1.9, 2.7);
+  if (rain) fill(top, 'M-7 18C-24 12 -24 -14 -8 -23C4 -28 16 -20 16 -10C4 -14 -1 -4 1 5Q2 12 5 17Q-1 21 -7 18Z'); else { fill(hair, `M-8 6C-18 -4 -16 -22 -2 -24C10 -27 19 -17 16 -7Q8 -8 5 -12Q3 -4 -3 -3Q-3 3 -8 6Z`); disc(skin, -4, 4, 3.4); }
+  if (snow) { g.fillStyle = red; g.beginPath(); g.roundRect(-13, 11, 27, 12, 6); g.fill(); } g.restore();
 }
-
-// ---------- animation cels ----------
-let AMB = null; const hexa = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), memo = new Map();
-const C = h => { if (!AMB) return h; const k = h + AMB[0] + AMB[1].toFixed(2); if (memo.has(k)) return memo.get(k); if (memo.size > 900) memo.clear(); const a = hexa(h), b = hexa(AMB[0]), c = a.map((v, i) => Math.round(lerp(v, v * b[i] / 255 * .75 + b[i] * .25, AMB[1] * 1.25))), o = `rgb(${c})`; memo.set(k, o); return o; };
-const INK = '#33261f'; let g = ctx, LW = 1.9;
-function cel(d, fill, sh, clip = true) { const p = typeof d === 'string' ? new Path2D(d) : d; g.fillStyle = C(fill); g.fill(p); if (sh) { g.save(); g.clip(p); g.fillStyle = C(sh[0]); g.fill(new Path2D(sh[1])); g.restore(); } g.strokeStyle = C(INK); g.lineWidth = LW; g.lineJoin = g.lineCap = 'round'; g.stroke(p); }
-function rod(col, w, ...p) { g.lineCap = g.lineJoin = 'round'; for (const [c, k] of [[INK, w + LW * 1.5], [col, w]]) { g.strokeStyle = C(c); g.lineWidth = k; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); } }
-function ink(w, ...p) { g.strokeStyle = C(INK); g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(p[0], p[1]); p.length === 6 ? g.quadraticCurveTo(p[2], p[3], p[4], p[5]) : g.lineTo(p[2], p[3]); g.stroke(); }
-function dot(c, x, y, a, b = a, r = 0) { g.fillStyle = C(c); g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); }
-function limb(fill, shade, pts, w) { // two-bone limb as one outlined shape
-  const [a, b, c] = pts, n = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]; }, u = n(a, b), v = n(b, c), m = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], P = new Path2D(), [w0, w1, w2] = w, o = (p, q, k) => [p[0] + q[0] * k, p[1] + q[1] * k];
-  P.moveTo(...o(a, u, w0)); P.quadraticCurveTo(...o(b, m, w1 * 1.25), ...o(c, v, w2)); P.lineTo(...o(c, v, -w2)); P.quadraticCurveTo(...o(b, m, -w1 * 1.25), ...o(a, u, -w0)); P.closePath(); g.fillStyle = C(fill); g.fill(P);
-  if (shade) { g.save(); g.clip(P); g.strokeStyle = C(shade); g.lineWidth = w1 * 1.1; g.beginPath(); g.moveTo(...o(a, u, w0 * .9)); g.quadraticCurveTo(...o(b, m, w1 * 1.2), ...o(c, v, w2 * .9)); g.stroke(); g.restore(); } g.strokeStyle = C(INK); g.lineWidth = LW; g.lineJoin = 'round'; g.stroke(P);
-}
-const joint = (hx, hy, tx, ty, a, b, sg) => { const m = Math.min(Math.hypot(tx - hx, ty - hy), a + b - .3), q = Math.acos(clamp((a * a + m * m - b * b) / (2 * a * m), -1, 1)), th = Math.atan2(ty - hy, tx - hx) - q * sg; return [hx + Math.cos(th) * a, hy + Math.sin(th) * a]; };
-
-function rider(i, wind) {
-  const t = still.matches ? .8 : T, sp = clamp(Math.abs(V) / 420, 0, 1), rain = i === 2, snow = i === 4, bob = still.matches ? 0 : Math.sin(crank * 2) * (.4 + sp * .8) + Math.sin(R / 7) * sp * .5, air = clamp(sp * .8 + wind * .3, 0, 1.3), fl = still.matches ? 0 : Math.sin(t * 7) * air, f2 = still.matches ? 0 : Math.sin(t * 7 - 1.3) * air;
-  const bike = '#4f7f86', bikeD = '#355a62', steel = '#d9d6c8';
-  for (const x of [-57, 57]) { g.strokeStyle = C(INK); g.lineWidth = 6.6; g.beginPath(); g.arc(x, -34, 31, 0, TAU); g.stroke(); g.strokeStyle = C('#5b524c'); g.lineWidth = 3.2; g.stroke(); g.strokeStyle = C(steel); g.lineWidth = 1.7; g.beginPath(); g.arc(x, -34, 27, 0, TAU); g.stroke(); g.strokeStyle = C('#a7a59b'); g.lineWidth = .8; g.beginPath(); const fast = Math.abs(V) > 900; g.globalAlpha = fast ? .35 : .9; for (let k = 0; k < 14; k++) { const a = wheel + k * TAU / 14, b = a + (k % 2 ? .5 : -.5); g.moveTo(x + Math.cos(b) * 4, -34 + Math.sin(b) * 4); g.lineTo(x + Math.cos(a) * 27, -34 + Math.sin(a) * 27); } g.stroke(); g.globalAlpha = 1; dot(INK, x, -34, 4.6); dot(steel, x, -34, 2.8); }
-  const BB = [-7, -31], foot = a => [BB[0] + Math.cos(a) * 16, BB[1] + Math.sin(a) * 16], hip = [-24, -98 - bob], sh = [-4 + sp * 5, -146 - bob * 1.2 + sp * 1.5], grip = [27, -100], hd = [9 + sp * 6.5, -174 - bob * 1.3 + sp * 2.6];
-  const skin = '#c98d66', skinD = '#a66a4b', trou = snow ? '#5c5a5f' : '#7d6a4c', trouD = snow ? '#454349' : '#5f4f39', shirt = '#f3ecda', shirtD = '#cbc7bd';
-  const leg = (a, near) => { const p = foot(a), an = [p[0] - 5, p[1] - 10], k = joint(...hip, ...an, 44, 43, 1), cuff = [lerp(k[0], an[0], .72), lerp(k[1], an[1], .72)]; limb(near ? skin : skinD, null, [k, [(k[0] + an[0]) / 2, (k[1] + an[1]) / 2], an], [5, 5, 3.4]); limb(near ? trou : trouD, near ? trouD : null, [hip, k, cuff], [10.5, 9, 7]); cel(`M${an[0] - 7} ${an[1] + 8}Q${an[0] - 9} ${an[1] - 3} ${an[0] - 3} ${an[1] - 4}L${an[0] + 4} ${an[1] - 3}Q${an[0] + 9} ${an[1] + 2} ${an[0] + 17} ${an[1] + 4}Q${an[0] + 19} ${an[1] + 9} ${an[0] + 15} ${an[1] + 9}Z`, near ? '#efe6d2' : '#b9ae9a'); ink(3.4, p[0] - 6, p[1] + 1.5, p[0] + 9, p[1] + 1.5); };
-  leg(crank + Math.PI, false); const fa = foot(crank + Math.PI); rod('#9b998f', 2.4, ...BB, ...fa);
-  { const e = joint(sh[0] + 4, sh[1] + 6, grip[0] + 4, grip[1] - 1, 30, 30, -1); limb(rain ? '#b98a2a' : shirtD, null, [[sh[0] + 4, sh[1] + 6], e, [lerp(e[0], grip[0], .5), lerp(e[1], grip[1], .5)]], [6.5, 6, 5]); limb(skinD, null, [e, [lerp(e[0], grip[0] + 4, .5), lerp(e[1], grip[1], .5)], [grip[0] + 4, grip[1] - 1]], [3.6, 3.4, 3]); }
-  // rolled blanket and tin on the carrier
-  rod(bikeD, 2, -96, -72, -34, -74); rod(bikeD, 1.8, -90, -72, -57, -34);
-  cel('M-92 -84C-92 -96 -60 -97 -56 -85C-56 -73 -90 -72 -92 -84Z', '#a9563f', ['#833f33', 'M-92 -82C-80 -78 -66 -78 -56 -82V-70H-92Z']); ink(1.5, -82, -93, -79, -84, -82, -75); ink(1.5, -67, -93, -64, -84, -67, -75); dot('#e0b26a', -58, -84, 2.4, 5);
-  for (const [x, a, b] of [[-57, 3.35, 5.95], [57, 3.75, 6.3]]) { g.lineCap = 'round'; g.strokeStyle = C(INK); g.lineWidth = 5.4; g.beginPath(); g.arc(x, -34, 37, a, b); g.stroke(); g.strokeStyle = C(bike); g.lineWidth = 2.8; g.stroke(); }
-  rod(bike, 3, -57, -34, ...BB); rod(bike, 2.6, -57, -34, -23, -80); rod(bike, 3.6, ...BB, -25, -90); rod(bike, 3.8, ...BB, 38, -72); rod(bike, 3.6, -21, -78, 36, -86); rod(bike, 4.2, 35, -92, 41, -66); rod(bike, 3.4, 41, -66, 48, -46, 57, -34); rod(steel, 2.2, 35, -92, 34, -104); rod(steel, 2.4, 41, -106, 34, -107, 20, -99); rod('#6d4a34', 3.6, 29, -102.6, 19, -98.6);
-  cel('M-42 -95Q-30 -101 -8 -95Q-6 -91 -16 -90Q-30 -87 -40 -89Z', '#7a4a32'); cel('M-62 -41Q-34 -45 -8 -42Q5 -40 5 -31Q4 -21 -8 -20Q-34 -23 -62 -27Q-66 -34 -62 -41Z', bike, [bikeD, 'M-66 -31Q-30 -30 6 -29V-16H-66Z']); dot(INK, ...BB, 6); dot('#c9a35c', ...BB, 4);
-  cel('M46 -88Q56 -91 58 -84Q58 -77 46 -79Z', steel); if (i === 5 || i === 1) dot('#fff0b8', 57.5, -84, 2, 4.4);
-  const pn = foot(crank); rod('#b9b7ab', 2.6, ...BB, ...pn); leg(crank, true);
-  // satchel strap side bag, then the shirt or raincoat
-  const [hx, hy] = hip, [sx, sy] = sh, hem = fl * 3, B = 10 + air * 13;
-  if (rain) { cel(`M${sx + 8} ${sy - 5}C${sx + 20} ${sy + 12} ${hx + 33} ${hy - 22} ${hx + 33} ${hy + 4}Q${hx + 24} ${hy + 17} ${hx + 8} ${hy + 14}Q${hx - 12} ${hy + 24 + hem} ${hx - 26 - B} ${hy + 22 + hem - B * .4}C${hx - 18} ${hy - 6} ${hx - 14} ${hy - 32} ${sx - 13} ${sy}Q${sx - 4} ${sy - 9} ${sx + 8} ${sy - 5}Z`, '#e3b23a', ['#bd8429', `M${sx - 16} ${sy - 4}C${hx - 6} ${hy - 30} ${hx + 2} ${hy - 6} ${hx - 6} ${hy + 30}L${hx - 60} ${hy + 40}L${hx - 40} ${hy - 40}Z`]); ink(1.2, hx + 6, hy + 12, hx + 6, hy - 6, hx + 14, hy - 22); }
-  else {
-    cel(`M${sx + 7} ${sy - 5}C${sx + 18} ${sy + 11} ${hx + 27} ${hy - 24} ${hx + 25} ${hy - 1}Q${hx + 14} ${hy + 8} ${hx + 2} ${hy + 7}Q${hx - 10} ${hy + 13 + hem} ${hx - 15 - B * .7} ${hy + 9 + hem - B * .35}C${hx - 13 - B * .3} ${hy - 10} ${hx - 13} ${hy - 32} ${sx - 11} ${sy}Q${sx - 3} ${sy - 9} ${sx + 7} ${sy - 5}Z`, snow ? '#4d6076' : shirt, [snow ? '#37475b' : shirtD, `M${sx - 14} ${sy - 4}C${hx - 4} ${hy - 32} ${hx + 3} ${hy - 12} ${hx - 5} ${hy + 20}L${hx - 50} ${hy + 30}L${hx - 34} ${hy - 40}Z`]); ink(1.1, hx + 2, hy + 4, hx + 4, hy - 8, hx + 12, hy - 16); ink(1, sx + 4, sy + 14, sx + 8, sy + 24, sx + 6, sy + 32);
-    rod('#8a6a45', 1.8, sx + 4, sy - 2, hx - 3, hy - 14); cel(`M${hx - 17} ${hy - 20}Q${hx - 6} ${hy - 24} ${hx + 4} ${hy - 18}L${hx + 3} ${hy + 3}Q${hx - 8} ${hy + 8} ${hx - 18} ${hy + 2}Z`, '#b08d5b', ['#8d6d44', `M${hx - 20} ${hy - 6}H${hx + 6}V${hy + 10}H${hx - 20}Z`]); ink(1.2, hx - 16, hy - 10, hx - 6, hy - 6, hx + 4, hy - 9);
-  }
-  const e = joint(sx, sy + 6, grip[0] - 3, grip[1], 30, 30, -1), wr = [grip[0] - 3, grip[1]], mid = [lerp(e[0], wr[0], .5), lerp(e[1], wr[1], .5)], sl = rain ? '#e3b23a' : snow ? '#4d6076' : shirt, sD = rain ? '#bd8429' : snow ? '#37475b' : shirtD;
-  limb(skin, null, [e, mid, wr], [4.2, 4, 3.2]); limb(sl, sD, [[sx, sy + 5], e, rain || snow ? [lerp(e[0], wr[0], .8), lerp(e[1], wr[1], .8)] : [lerp(e[0], wr[0], .22), lerp(e[1], wr[1], .22)]], [8, 7.5, 6]); cel(`M${wr[0] - 4} ${wr[1] - 3}Q${wr[0] + 3} ${wr[1] - 6} ${wr[0] + 6} ${wr[1] - 1}Q${wr[0] + 5} ${wr[1] + 4} ${wr[0] - 2} ${wr[1] + 3}Z`, skin);
-  head(hd[0], hd[1], sx, sy, rain, snow, air, fl, f2, t);
-}
-function head(x, y, sx, sy, rain, snow, air, fl, f2, t) {
-  limb('#a66a4b', null, [[sx + 1, sy + 1], [(sx + x) / 2, (sy + y) / 2 + 6], [x - 2, y + 9]], [5, 4.6, 4.6]); g.save(); g.translate(x, y);
-  const h = air * 9, hair = '#2f2726', hi = '#544642';
-  if (snow) { cel(`M-13 14C-26 ${15 + fl * 3} ${-38 - h} ${11 + f2 * 5} ${-50 - h * 1.7} ${20 + fl * 9}L${-46 - h * 1.7} ${30 + fl * 9}C${-34 - h} ${22 + f2 * 5} -24 ${26 + fl * 2} -9 23Z`, '#b8432f', ['#8d2f27', `M-60 ${26 + fl * 6}L-9 19V34H-70Z`]); }
-  if (!rain) cel(`M-6 -17C-16 -17 -20 -8 ${-22 - h * .5} ${-4 + fl}L${-18 - h * .3} ${-1 + fl}L${-25 - h} ${6 + f2 * 2}L${-17 - h * .4} ${6 + fl}L${-20 - h * .7} ${14 + f2 * 2}C-14 13 -8 14 -4 11L4 -12Z`, hair);
-  cel('M-7 -12C4 -18 14 -13 14 -3C14 0 17 3 17 4.6C17 6 14.6 6.2 14.4 7C14.6 9 14 10 13.6 11C12 16 5 17 1 14.6C-5 12 -9 4 -7 -12Z', '#d79d76', ['#b87a58', 'M-10 -14C-3 -10 -3 4 2 10C5 13 9 14 13 14L10 20H-10Z']);
-  dot('#cf7a5a', 7, 7, 3.2, 2); const blink = !still.matches && t % 4.6 < .13; if (blink) ink(1.5, 7.6, 2, 10, 3.2, 12.4, 2); else { dot(INK, 10, 1.6, 1.9, 3.3); dot('#fffaf0', 10.7, .2, .75, .95); ink(1.5, 7, -1.6, 9.6, -3.4, 13, -1.8); } ink(1.3, 7.2, -6.4, 10, -7.8, 13, -6.4); ink(1.2, 9.4, 11, 11.2, 12.2, 13.2, 10.8);
-  if (rain) { cel('M-9 17C-22 12 -23 -14 -8 -22C2 -27 13 -22 16 -12C11 -14 6 -13 3 -9C-1 -3 -1 8 1 16C-1 19 -6 19 -9 17Z', '#e3b23a', ['#bd8429', 'M-24 -4C-14 -2 -8 6 -4 20H-24Z']); cel('M3 -9C7 -14 12 -13 15 -10C12 -8 9 -5 6 -6C5 -3 4 -2 2 -1Z', hair); }
-  else { cel('M-4 3C-7 -1 -9 1 -8 4.6C-7 8 -4 8 -3 6Z', '#cf9068'); cel(`M-7 -3C-12 -4 -16 -9 -13 -14C-12 -20 -4 -24 3 -22C12 -23 18 -15 17 -7L14 -9L14.4 -3.6L10.6 -9L9.6 -4L5.4 -9.4L3 -2.6L0 -7.6C-1 -4 -2 -1 -3 2L-6 -1Z`, hair, [hi, 'M-6 -18Q3 -22 11 -16Q3 -18 -6 -14Z']); for (let k = 0; k < 3; k++) { g.strokeStyle = C(hair); g.lineWidth = 2.4; g.beginPath(); g.moveTo(-6 + k * 5, -20.5); g.quadraticCurveTo(-11 + k * 5 - h * .3, -26 + fl, -15 + k * 5 - h * .8, -23.5 + f2 * 2); g.stroke(); } }
-  if (snow) cel('M-10 11C-4 17 6 18 13 12L14 19C6 25 -6 24 -13 18Z', '#b8432f', ['#8d2f27', 'M-14 17Q0 22 14 16V28H-14Z']);
-  g.restore();
-}
-function heron(x, y, k, t, flying, wind) { // a grey heron, common on every one of these trails
-  g.save(); g.translate(x, y); g.scale(k, k); const G = '#93a0aa', GD = '#6d7a87', D = '#3d4654', Wt = '#f3efe3', keep = LW; LW = 1.7 / k * .8;
+function heron(x, y, k, flying) {
+  const t = T, G1 = C('#8fa3b5'), G2 = C('#66798f'), D = C('#38405a'), Wt = C(weight(4) > .5 ? '#cfdbe8' : '#ffffff'), Y = C('#f5b041'), leg = C('#7d6a5a'); g.save(); g.translate(x, y); g.scale(k, k);
   if (flying) {
-    const p = still.matches ? .6 : Math.sin(t * 3.1), q = still.matches ? .3 : Math.sin(t * 3.1 - .7), wy = -58 * p - 8, ty = -78 * q - 4; g.rotate(-.05 + p * .025);
-    const wing = (o, c, d) => cel(`M${10 + o} -6C${2 + o} ${wy * .55 - 14} ${-16 + o} ${wy - 12} ${-38 + o} ${ty - 6}L${-60 + o} ${ty + 4}L${-54 + o} ${ty + 9}L${-64 + o} ${ty + 15}L${-55 + o} ${ty + 18}L${-62 + o} ${ty + 26}C${-46 + o} ${wy * .6 + 14} ${-34 + o} 8 ${-22 + o} 6Z`, c, [d, `M${-20 + o} ${wy - 4}L${-80 + o} ${ty - 20}V${ty + 60}L${-32 + o} ${wy * .5 + 14}Z`]);
-    wing(12, GD, D); rod('#8c7a5a', 1.8, -34, 3, -84, 9 + p * 2); rod('#8c7a5a', 1.8, -34, 5, -80, 13 + p * 2); cel('M32 -5C22 -13 0 -12 -18 -6C-32 -3 -44 0 -50 5C-34 10 -8 12 12 8C26 6 34 2 32 -5Z', G, [Wt, 'M36 2C10 10 -20 8 -40 6L-30 20H40Z']);
-    cel('M22 -8C34 -16 30 -26 42 -27C50 -28 56 -24 56 -20C52 -14 44 -16 42 -10C41 -2 32 6 22 4Z', Wt); cel('M54 -24L88 -19L54 -17Z', '#d9a04a'); cel('M40 -27C46 -31 54 -28 56 -24C48 -25 42 -24 30 -19C32 -24 36 -26 40 -27Z', D); dot('#f0c33c', 52, -22, 1.9); dot(INK, 52.3, -22, .9); wing(0, G, D);
+    const p = still.matches ? .6 : Math.sin(t * 3), q = still.matches ? .3 : Math.sin(t * 3 - .7), wy = -56 * p - 6, ty = -76 * q - 2; g.rotate(-.05 + p * .025);
+    const wing = (o, a, b) => { const w = new Path2D(`M${12 + o} -5C${2 + o} ${wy * .55 - 14} ${-18 + o} ${wy - 12} ${-62 + o} ${ty}C${-50 + o} ${ty + 22} ${-36 + o} 6 ${-22 + o} 6Z`); fill(a, w); g.save(); g.clip(w); fill(b, `M${-22 + o} ${wy - 40}L${-90 + o} ${ty - 40}V${ty + 60}L${-34 + o} ${wy * .5 + 22}Z`); g.restore(); };
+    wing(13, G2, D); line(leg, 2.4, -34, 4, -84, 11 + p * 2); fill(G1, 'M32 -5C20 -14 -6 -12 -22 -5C-34 -1 -44 1 -50 5C-34 11 -8 12 12 8C26 6 34 2 32 -5Z'); fill(Wt, 'M20 -7C34 -14 30 -27 44 -28C54 -28 57 -20 52 -18C45 -16 44 -14 42 -8C40 0 32 7 20 4Z'); fill(Y, 'M53 -25L88 -19L52 -17Z'); fill(D, 'M56 -24C48 -31 38 -30 28 -21C38 -25 48 -24 56 -24Z'); disc(D, 49, -21.6, 1.7); wing(0, G1, D);
   } else {
-    const n = still.matches ? 0 : Math.sin(t * .7) * 2, f = still.matches ? 0 : Math.sin(t * 1.9) * wind * 2; rod('#8c7a5a', 2, -4, -44, -6, -22, -3, 0); rod('#8c7a5a', 2, 4, -44, 5, -22, 8, 0); ink(1.6, -3, 0, 6, 0); ink(1.6, 8, 0, 17, 0);
-    cel('M18 -72C10 -86 -8 -82 -22 -68C-34 -56 -44 -44 -46 -36C-28 -34 0 -38 12 -48C22 -56 24 -64 18 -72Z', G, [GD, 'M-50 -30C-34 -44 -10 -50 14 -50V-28H-50Z']); cel('M-20 -58C-34 -50 -46 -38 -50 -30L-36 -34C-26 -38 -18 -46 -14 -54Z', D);
-    cel(`M8 -70C16 -86 4 -100 ${8 + n * .4} -118C${10 + n} -130 ${22 + n} -134 ${29 + n} -128C${31 + n} -122 ${22 + n} -120 ${19 + n * .8} -114C14 -102 28 -88 22 -66C18 -56 8 -58 8 -70Z`, Wt); cel(`M${27 + n} -130L${62 + n} -123L${28 + n} -121Z`, '#d9a04a'); cel(`M${10 + n} -126C${16 + n} -135 ${27 + n} -134 ${30 + n} -128C${22 + n} -130 ${14 + n} -126 ${-8 + n + f} ${-116 + f}C${0 + n} -122 ${6 + n} -122 ${10 + n} -126Z`, D); dot('#f0c33c', 25 + n, -127, 1.9); dot(INK, 25.4 + n, -127, .9); ink(1, 14, -96, 17, -86, 15, -74); ink(1, 18, -90, 20, -80, 19, -70);
+    const n = still.matches ? 0 : Math.sin(t * .7) * 2; line(leg, 2.6, -4, -44, -5, 0, 4, 0); line(leg, 2.6, 5, -44, 7, 0, 16, 0); fill(G1, 'M18 -72C8 -88 -12 -80 -26 -64C-36 -52 -44 -44 -48 -34C-28 -32 0 -36 12 -46C24 -56 24 -64 18 -72Z'); fill(D, 'M-20 -58C-34 -50 -46 -40 -52 -30C-34 -32 -20 -42 -14 -52Z');
+    fill(Wt, `M6 -66C18 -86 2 -100 ${8 + n * .4} -118C${11 + n} -132 ${26 + n} -134 ${30 + n} -127C${31 + n} -121 ${22 + n} -120 ${19 + n * .8} -113C14 -101 28 -88 22 -66C18 -54 6 -56 6 -66Z`); fill(Y, `M${27 + n} -130L${62 + n} -123L${28 + n} -121Z`); fill(D, `M${30 + n} -128C${20 + n} -137 ${8 + n} -130 ${-8 + n} -115C${6 + n} -124 ${18 + n} -128 ${30 + n} -128Z`); disc(D, 24 + n, -125.6, 1.7);
   }
-  LW = keep; g.restore();
+  g.restore();
 }
 
-// ---------- weather in front of the rider ----------
-function weather(i, a, dt) {
-  const t = still.matches ? 1 : T, wrap = (k, sp, par, w = vw + 120) => ((hash(k) * w - R * par + sp) % w + w) % w - 60; g.save(); g.globalAlpha = a;
-  if (i === 0) for (let k = 0; k < 20; k++) { const x = wrap(k, t * (14 + hash(k + 4) * 14), .8), y = base - 30 - hash(k + 60) * 300 + Math.sin(t * .8 + k) * 16; g.fillStyle = 'rgba(255,253,240,.9)'; g.beginPath(); g.arc(x, y, 1 + hash(k + 2) * 1.2, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,253,240,.45)'; g.lineWidth = .7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1.5, y + 5); g.stroke(); }
-  if (i === 1) { mist(g, .5, 40, 4); for (let k = 0; k < 16; k++) { const x = wrap(k + 20, Math.sin(t * .4 + k) * 20, .7), y = base - 40 - hash(k + 6) * 340 + Math.sin(t * .5 + k * 2) * 12; g.fillStyle = `rgba(255,252,222,${.35 + .35 * Math.sin(t + k)})`; g.beginPath(); g.arc(x, y, 1.3, 0, TAU); g.fill(); } }
-  if (i === 2) { for (const [n, sp, l, w, o] of [[90, 760, 24, .8, .3], [60, 980, 42, 1.3, .42]]) { g.strokeStyle = `rgba(226,238,240,${o})`; g.lineWidth = w; g.beginPath(); for (let k = 0; k < n * clamp(vw / 1100, .5, 1.2); k++) { const y = (hash(k + n) * (vh + 80) + t * sp * (.85 + hash(k) * .3)) % (vh + 80) - 40, x = wrap(k + n * 3, -y * .2, .5); g.moveTo(x, y); g.lineTo(x - l * .2, y + l); } g.stroke(); } g.strokeStyle = 'rgba(232,242,242,.6)'; g.lineWidth = 1; for (let k = 0; k < 34; k++) { const c = t * 1.7 + hash(k) * 9, p = c % 1, x = wrap(k + 500 + Math.floor(c) * 7, 0, 1), y = base + land(x + R - rx) + 5 + hash(k + Math.floor(c)) * 24; g.globalAlpha = a * (1 - p) * .8; g.beginPath(); g.ellipse(x, y, 2 + p * 9, .7 + p * 2.4, 0, 0, TAU); g.stroke(); if (p < .3) { g.beginPath(); g.moveTo(x - 2, y - 2); g.lineTo(x - 5, y - 7 - p * 12); g.moveTo(x + 2, y - 2); g.lineTo(x + 5, y - 6 - p * 14); g.stroke(); } } }
-  if (i === 3) { for (let k = 0; k < 30; k++) { const v = 150 + hash(k + 1) * 190, x = wrap(k + 80, t * v, 1.1), y = base - 14 - hash(k + 9) ** 1.6 * 330 + Math.sin(t * 2.2 + k) * 20; g.save(); g.translate(x, y); g.rotate(t * (2 + hash(k) * 3) + k); g.fillStyle = ['#b98a3a', '#e6c877', '#8a7a3a'][k % 3]; g.beginPath(); g.ellipse(0, 0, 4 + hash(k) * 2.4, 1.5, 0, 0, TAU); g.fill(); g.restore(); } g.strokeStyle = 'rgba(255,248,222,.5)'; g.lineWidth = 1.1; for (let k = 0; k < 5; k++) { const x = wrap(k + 300, t * 330, 1, vw + 700) - 200, y = base - 90 - k * 62; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 70, y - 14, x + 130, y + 12, x + 200, y - 2); g.stroke(); } }
-  if (i === 4) for (let k = 0; k < 120 * clamp(vw / 1100, .5, 1.2); k++) { const z = hash(k + 3), y = (hash(k + 11) * (vh + 30) + t * (24 + z * 48)) % (vh + 30) - 15, x = wrap(k + 700, -t * (10 + z * 22) + Math.sin(t * .9 + k) * 12, .5 + z * .7); g.fillStyle = `rgba(255,253,248,${.55 + z * .45})`; g.beginPath(); g.arc(x, y, .9 + z * z * 3, 0, TAU); g.fill(); }
-  if (i === 5) for (let k = 0; k < 26; k++) { const x = wrap(k + 900, Math.sin(t * .5 + k) * 34, .9), y = base + 60 - hash(k + 6) * 210 + Math.sin(t * .8 + k * 2) * 16, b = Math.max(0, Math.sin(t * 1.4 + k * 1.9)); soft(g, x, y, 13, 13, '244,226,120', .5 * b * a); g.fillStyle = `rgba(255,250,196,${b})`; g.beginPath(); g.arc(x, y, 1.6, 0, TAU); g.fill(); }
-  g.restore();
+// ---------- weather in front ----------
+function weather(i, a) {
+  if (a < .01) return; const t = still.matches ? 1 : T, w = vw + 120, wrap = (k, sp, par) => ((hash(k) * w - R * par + sp) % w + w) % w - 60, many = clamp(vw / 1100, .45, 1.2); g.globalAlpha = a;
+  if (i === 2) { g.strokeStyle = '#dcebf0'; g.lineWidth = 2; g.lineCap = 'round'; g.globalAlpha = a * .55; g.beginPath(); for (let k = 0; k < 84 * many; k++) { const y = (hash(k + 40) * (vh + 80) + t * 720 * (.85 + hash(k) * .3)) % (vh + 80) - 40, x = wrap(k + 300, -y * .22, .5), l = 16 + hash(k + 2) * 14; g.moveTo(x, y); g.lineTo(x - l * .22, y + l); } g.stroke(); g.globalAlpha = a; for (let k = 0; k < 20 * many; k++) { const q = t * 1.6 + hash(k) * 9, p = q % 1, x = wrap(k + 500 + Math.floor(q) * 7, 0, 1); g.globalAlpha = a * (1 - p) * .8; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, base + land(x + R - rx) + 8 + hash(k + Math.floor(q)) * 12, 3 + p * 9, 1 + p * 2.4, 0, 0, TAU); g.stroke(); } }
+  if (i === 3) { for (let k = 0; k < 15 * many; k++) { const x = wrap(k + 80, t * (140 + hash(k + 1) * 160), 1.1), y = base - 20 - hash(k + 9) ** 1.5 * 250 + Math.sin(t * 2.2 + k) * 18; g.save(); g.translate(x, y); g.rotate(t * 2 + k); fill(k % 2 ? '#c4703a' : '#8d9a45', 'M-7 0Q0 -5.5 7 0Q0 5.5 -7 0Z'); g.restore(); } g.strokeStyle = '#fff6df'; g.lineWidth = 3; g.lineCap = 'round'; for (let k = 0; k < 4; k++) { const x = wrap(k + 300, t * 260, 1), y = base - 80 - k * 48; g.globalAlpha = a * .8; g.beginPath(); g.moveTo(x - 120, y); g.lineTo(x, y); g.arc(x, y - 11, 11, Math.PI / 2, -Math.PI * .9, true); g.stroke(); } }
+  if (i === 4) for (let k = 0; k < 80 * many; k++) { const z = hash(k + 3), y = (hash(k + 11) * (vh + 30) + t * (24 + z * 46)) % (vh + 30) - 15; disc('#fff', wrap(k + 700, -t * (8 + z * 18) + Math.sin(t * .9 + k) * 12, .5 + z * .7), y, 1.6 + z * 3); }
+  if (i === 5) for (let k = 0; k < 16; k++) { const b = Math.max(0, Math.sin(t * 1.3 + k * 1.9)), x = wrap(k + 900, Math.sin(t * .5 + k) * 34, .9), y = base + 70 - hash(k + 6) * 190 + Math.sin(t * .8 + k * 2) * 16; g.globalAlpha = a * b * .25; disc('#ffe28a', x, y, 8); g.globalAlpha = a * b; disc('#fff1b0', x, y, 2.6); }
+  g.globalAlpha = 1;
 }
 
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016), calm = still.matches; last = now; const u0 = scrollU(); let to = (calm ? STOP[sceneAt(u0)] : u0) * SPEED; const prev = R; R = calm ? to : R + (to - R) * (1 - Math.exp(-dt * 6)); if (Math.abs(to - R) < .05) R = to; const dR = R - prev, v = dR / dt;
-  if (calm && !dirty && dR === 0) return; dirty = false; T += calm ? 0 : dt; V = calm ? 0 : V + (v - V) * (1 - Math.exp(-dt * 9)); if (!calm) { if (v > 14) dir = 1; else if (v < -14) dir = -1; face += (dir - face) * (1 - Math.exp(-dt * 11)); wheel += Math.abs(dR) / 23; crank += Math.min(Math.abs(dR) / 50, .3); }
-  const u = R / SPEED, cur = sceneAt(u); let a = 0; while (a < 5 && u >= TE(a)) a++; const over = a < 5 && u > TS(a + 1) && u < TE(a), p = over ? (u - TS(a + 1)) / (TE(a) - TS(a + 1)) : 0; for (const k of [cur, cur + 1, cur - 1]) SC[k] && load(k);
-  g = ctx; g.setTransform(s * dpr, 0, 0, s * dpr, 0, 0); paint(g, a, u);
-  if (over) { // the next weather rolls in from ahead
-    octx.setTransform(s * dpr, 0, 0, s * dpr, 0, 0); octx.globalCompositeOperation = 'source-over'; paint(octx, a + 1, u); const sw = Math.max(520, vw * .7), e = lerp(vw + 10, -sw - 10, p), q = octx.createLinearGradient(e, 0, e + sw, 0); for (let k = 0; k <= 6; k++) q.addColorStop(k / 6, `rgba(0,0,0,${smooth(k / 6)})`); octx.globalCompositeOperation = 'destination-in'; octx.fillStyle = q; octx.fillRect(0, 0, vw, vh); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(off, 0, 0); g.setTransform(s * dpr, 0, 0, s * dpr, 0, 0);
-  }
-  const S = SC[cur], b0 = SC[a].amb, b1 = over ? SC[a + 1].amb : b0, m = smooth(p * 1.25 - .1); AMB = over ? (m < .5 ? b0 && [b0[0], b0[1] * (1 - m * 2)] : b1 && [b1[0], b1[1] * (m * 2 - 1)]) : b0; const wind = lerp(SC[a].wind, over ? SC[a + 1].wind : SC[a].wind, m); gust = calm ? 0 : Math.max(0, Math.sin(T * .7)) * wind;
-  tufts(g, S, cur, 1, -9, .4, 74, 5);
-  // heron: flies beside the rider, settles at the lake
-  const t0 = land(R - 39) + base, t1 = land(R + 39) + base, ry = (t0 + t1) / 2 + 13, ang = Math.atan2(t1 - t0, 78), down = smooth((u - 1062) / 30), small = vw < 620, fx = rx + (small ? 70 : 215) + (calm ? 0 : Math.sin(T * .31) * 46), low = Math.max(1 - smooth(Math.max(360 - u, u - 560) / 50), small ? smooth((u - 800) / 50) : 0), fy = base - lerp(small ? 215 : 262, small ? 126 : 128, low) + (calm ? 0 : Math.sin(T * .9) * 11) - lift, gx = rx + (small ? 112 : 190); lift += ((rung > 0 ? 60 : 0) - lift) * .05;
-  g.fillStyle = 'rgba(20,24,34,.26)'; g.beginPath(); g.ellipse(rx, ry + .5, 60, 4, ang, 0, TAU); g.fill();
-  if (down > .985 || calm && cur === 5) { const y = land(R - rx + gx) + base + 4; g.beginPath(); g.ellipse(gx, y, 17, 2.4, 0, 0, TAU); g.fill(); heron(gx, y, .58, T, false, wind); } else heron(lerp(fx, gx, down), lerp(fy, base - 46, down), small ? .56 : .7, T, true, wind);
-  if (cur === 5 || over && a === 4) { const o = (over ? m : 1) * .5; g.save(); g.translate(rx, ry); g.scale(face < 0 ? -1 : 1, 1); soft(g, 120, -30, 130, 40, '255,226,150', o * .7); soft(g, 39, -57, 22, 22, '255,236,170', o * 1.6); g.restore(); }
-  if (!calm && cur === 2 && Math.abs(V) > 60 && drops.length < 50) drops.push({ x: R - 40 * dir, y: 4, vx: -dir * (30 + Math.random() * 60), vy: 50 + Math.random() * 70, l: 1 }); for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.x += d.vx * dt; d.y += d.vy * dt; d.vy -= 260 * dt; d.l -= dt * 1.8; if (d.l <= 0) { drops.splice(k, 1); continue; } g.fillStyle = `rgba(226,236,236,${d.l * .8})`; g.beginPath(); g.arc(d.x - R + rx, ry - d.y, 1.4, 0, TAU); g.fill(); }
-  g.save(); g.translate(rx, ry); g.rotate(ang); g.scale((Math.abs(face) < .1 ? .1 * dir : face) * .69, .69); rider(cur, wind); g.restore();
-  if (rung > 0) { rung -= dt; g.strokeStyle = `rgba(255,252,236,${clamp(rung, 0, .9)})`; g.lineWidth = 1.8; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(rx + 24 * face, ry - 78, 9 + k * 6 + (1 - rung) * 12, -2.2, -.95); g.stroke(); } dirty = true; }
-  tufts(g, S, cur, 1, 46, .55, 58, 40); tufts(g, S, cur, 1.25, 158, 1.25, 96, 90);
-  if (over) { weather(a, 1 - m, dt); weather(a + 1, m, dt); } else weather(a, 1, dt);
-  words(u0, u, cur);
+  const dt = Math.min(.05, (now - last) / 1000 || .016), calm = still.matches; last = now; const u0 = scrollU(), to = (calm ? STOP[sceneAt(u0)] : u0) * SPEED, prev = R; R = calm ? to : R + (to - R) * (1 - Math.exp(-dt * 6)); if (Math.abs(to - R) < .05) R = to; const dR = R - prev, v = dR / dt;
+  if (calm && !dirty && dR === 0) return; dirty = false; T += calm ? 0 : dt; V = calm ? 0 : V + (v - V) * (1 - Math.exp(-dt * 9)); if (!calm) { if (v > 14) dir = 1; else if (v < -14) dir = -1; face += (dir - face) * (1 - Math.exp(-dt * 11)); wheel += Math.abs(dR) / 26; crank += Math.min(Math.abs(dR) / 50, .3); }
+  const u = R / SPEED, cur = sceneAt(u); A = 0; while (A < 5 && u >= HOLD[A + 1][0]) A++; P = A < 5 ? clamp((u - HOLD[A][1]) / (HOLD[A + 1][0] - HOLD[A][1]), 0, 1) : 0; M = smooth(P); wind = lerp(SC[A].wind, SC[Math.min(A + 1, 5)].wind, M);
+  const dusk = weight(5) * .42, wet = weight(2) * .1; hue = dusk > .01 ? [rgb('#3a3a78'), dusk] : wet > .01 ? [rgb('#3f5c70'), wet] : null;
+  g.setTransform(s * dpr, 0, 0, s * dpr, 0, 0); scenery(u);
+  const k = small ? .74 : .86, half = 57 * k, t0 = land(R - half) + base, t1 = land(R + half) + base, ry = (t0 + t1) / 2 + 12, ang = Math.atan2(t1 - t0, half * 2);
+  const down = smooth((u - 1062) / 30), low = Math.max(1 - smooth(Math.max(360 - u, u - 560) / 50), small ? 1 : 0), fx = rx + (small ? 78 : 230) + (calm ? 0 : Math.sin(T * .31) * (small ? 12 : 40)), fy = base - lerp(262, small ? 158 : 140, low) + (calm ? 0 : Math.sin(T * .9) * 10) - lift, gx = rx + (small ? 118 : 215); lift += ((rung > 0 ? 50 : 0) - lift) * .05;
+  if (down > .985 || calm && cur === 5) heron(gx, land(R - rx + gx) + base + 6, .66, false); else heron(lerp(fx, gx, down), lerp(fy, base - 46, down), small ? .6 : .8, true);
+  g.globalAlpha = .18; disc('#10162c', rx, ry + 1, 74 * k, 4, ang); g.globalAlpha = 1;
+  if (weight(5)) { g.save(); g.translate(rx, ry); g.scale(face < 0 ? -k : k, k); g.globalAlpha = weight(5) * .28; fill('#ffe9a8', 'M50 -88L158 -44Q170 -26 156 -10L50 -83Z'); g.restore(); g.globalAlpha = 1; }
+  g.save(); g.translate(rx, ry); g.rotate(ang); g.scale((Math.abs(face) < .1 ? .1 * dir : face) * k, k); rider(cur); g.restore();
+  if (rung > 0) { rung -= dt; g.strokeStyle = SC[cur].ink === 'light' ? '#fff' : '#2a2740'; g.globalAlpha = clamp(rung, 0, .9); g.lineWidth = 2.6; g.lineCap = 'round'; for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(rx + 26 * face, ry - 92 * k, 10 + j * 7 + (1 - rung) * 12, -2.2, -.95); g.stroke(); } g.globalAlpha = 1; dirty = true; }
+  front(); weather(A, 1 - M); if (P) weather(A + 1, M); words(u0, u, cur);
 }
 
 // ---------- words ----------
 let shown = -1; const links = [...document.querySelectorAll('header nav a')], at = (q, [a, b]) => clamp(1 - Math.max(a - q, q - b) / 26, 0, 1);
 function words(u0, u, cur) {
   pages.forEach((el, i) => { const w = el.firstElementChild, o = still.matches ? +(cur === i) : Math.min(at(u0, HOLD[i]), at(u, HOLD[i])); w.style.opacity = o; w.style.visibility = o > .01 ? 'visible' : 'hidden'; });
-  if (cur !== shown) { shown = cur; document.body.dataset.ink = SC[cur].ink; $('#place').textContent = SC[cur].name; $('#sky').textContent = SC[cur].sky; const key = ['', 'about', 'work', 'about', 'rides', 'contact'][cur]; links.forEach(a => a.hash === '#' + key ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
+  if (cur !== shown) { shown = cur; document.body.dataset.ink = SC[cur].ink; document.body.dataset.scene = cur; $('#place').textContent = SC[cur].name; $('#sky').textContent = SC[cur].sky; const key = ['', 'about', 'work', 'about', 'rides', 'contact'][cur]; links.forEach(a => a.hash === '#' + key ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }
 }
 
 // ---------- riding by link, bell ----------
@@ -176,10 +191,9 @@ function go(i, quick) { const from = scrollY, to = i === 5 ? document.documentEl
 document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); history.replaceState(null, '', a.hash === '#home' ? location.pathname + location.search : a.hash); go(+a.dataset.go); } });
 let ac; function ring() { rung = 1; dirty = true; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const t0 = ac.currentTime + .01; for (let k = 0; k < 2; k++) for (let j = 0; j < 8; j++) { const t = t0 + k * .4 + j * .034; for (const [f, v] of [[1980, .045], [2510, .03], [4980, .01]]) { const o = ac.createOscillator(), a = ac.createGain(); o.frequency.value = f * (j % 2 ? 1.01 : 1); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(.0001, t + (j === 7 ? .8 : .12)); o.connect(a).connect(ac.destination); o.start(t); o.stop(t + .85); } } } catch { /* silent is fine */ } }
 $('#bell').addEventListener('click', ring); addEventListener('keydown', e => { if (e.key.toLowerCase() === 'b' && !e.metaKey && !e.ctrlKey && !e.altKey) ring(); });
-const reel = $('.reel'); $('#prev').addEventListener('click', () => reel.scrollBy({ left: -reel.clientWidth * .8, behavior: still.matches ? 'auto' : 'smooth' })); $('#next').addEventListener('click', () => reel.scrollBy({ left: reel.clientWidth * .8, behavior: still.matches ? 'auto' : 'smooth' }));
+const reel = $('.reel'), nudge = d => reel.scrollBy({ left: d * reel.clientWidth * .8, behavior: still.matches ? 'auto' : 'smooth' }); $('#prev').addEventListener('click', () => nudge(-1)); $('#next').addEventListener('click', () => nudge(1));
 
 addEventListener('resize', size); still.addEventListener?.('change', () => { dirty = true; }); size();
-const start = { '#about': 1, '#work': 2, '#services': 3, '#rides': 4, '#contact': 5 }[location.hash], jump = () => { if (start) go(start, true); R = scrollU() * SPEED; dir = face = 1; }; jump(); if (start) addEventListener('load', () => setTimeout(jump, 0), { once: true });
+const start = { '#about': 1, '#work': 2, '#services': 3, '#rides': 4, '#contact': 5 }[location.hash], jump = () => { if (start) go(start, true); R = scrollU() * SPEED; dir = face = 1; dirty = true; }; jump(); if (start) addEventListener('load', () => setTimeout(jump, 0), { once: true });
 const loop = n => { frame(n); requestAnimationFrame(loop); }; frame(performance.now()); requestAnimationFrame(loop);
-load(sceneAt(scrollU())).then(async () => { document.body.classList.add('ready'); const c = sceneAt(scrollU()); for (let i = 0; i < 6; i++) await load((c + i) % 6); });
 }
